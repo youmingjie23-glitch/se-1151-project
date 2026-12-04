@@ -18,8 +18,37 @@ CREATE TABLE IF NOT EXISTS rooms (
     id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     code varchar(50) NOT NULL UNIQUE,
     name varchar(100) NOT NULL,
-    capacity integer CHECK (capacity > 0)
+    capacity integer CHECK (capacity > 0),
+    building varchar(50) NOT NULL DEFAULT '管理學院',
+    floor varchar(10) NOT NULL DEFAULT '2F',
+    room_type varchar(50) NOT NULL DEFAULT '一般教室',
+    equipment text NOT NULL DEFAULT '',
+    manager_unit varchar(100) NOT NULL DEFAULT '管理學院辦公室',
+    description text NOT NULL DEFAULT '',
+    panorama_url text,
+    photo_urls text[] NOT NULL DEFAULT '{}'::text[],
+    map_x double precision CHECK (map_x IS NULL OR (map_x >= 0 AND map_x <= 100)),
+    map_y double precision CHECK (map_y IS NULL OR (map_y >= 0 AND map_y <= 100))
 );
+
+-- Extend rooms on previously initialized databases without touching existing data.
+ALTER TABLE rooms
+    ADD COLUMN IF NOT EXISTS building varchar(50) NOT NULL DEFAULT '管理學院',
+    ADD COLUMN IF NOT EXISTS floor varchar(10) NOT NULL DEFAULT '2F',
+    ADD COLUMN IF NOT EXISTS room_type varchar(50) NOT NULL DEFAULT '一般教室',
+    ADD COLUMN IF NOT EXISTS equipment text NOT NULL DEFAULT '',
+    ADD COLUMN IF NOT EXISTS manager_unit varchar(100) NOT NULL DEFAULT '管理學院辦公室',
+    ADD COLUMN IF NOT EXISTS description text NOT NULL DEFAULT '',
+    ADD COLUMN IF NOT EXISTS panorama_url text,
+    ADD COLUMN IF NOT EXISTS photo_urls text[] NOT NULL DEFAULT '{}'::text[],
+    ADD COLUMN IF NOT EXISTS map_x double precision,
+    ADD COLUMN IF NOT EXISTS map_y double precision;
+
+ALTER TABLE rooms
+    DROP CONSTRAINT IF EXISTS rooms_map_x_check,
+    ADD CONSTRAINT rooms_map_x_check CHECK (map_x IS NULL OR (map_x >= 0 AND map_x <= 100)),
+    DROP CONSTRAINT IF EXISTS rooms_map_y_check,
+    ADD CONSTRAINT rooms_map_y_check CHECK (map_y IS NULL OR (map_y >= 0 AND map_y <= 100));
 
 CREATE TABLE IF NOT EXISTS auth_sessions (
     token_hash bytea PRIMARY KEY,

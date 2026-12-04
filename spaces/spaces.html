@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>管院空間查詢系統</title>
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("se1151_theme");
+        var theme = saved === "dark" || saved === "light"
+          ? saved
+          : (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+        document.documentElement.dataset.theme = theme;
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pannellum@2.5.6/build/pannellum.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/pannellum@2.5.6/build/pannellum.js"></script>
+  <link rel="stylesheet" href="/spaces/spaces.css?v=12">
+  <script defer src="/spaces/spaces.js?v=5"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div id="module-switcher" class="module-switcher">
+        <button id="btn-module-menu" class="module-trigger" type="button" aria-haspopup="menu" aria-expanded="false">
+          <h1>管院空間查詢系統</h1>
+          <svg class="module-chevron" width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path d="M5.5 7.5L10 12L14.5 7.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+        <nav id="module-menu" class="module-menu" role="menu" aria-label="切換系統模組">
+          <a href="/spaces" role="menuitem" class="active">
+            <span>管院空間查詢系統</span>
+            <span class="menu-check" aria-hidden="true">✓</span>
+          </a>
+          <a href="/calendar" role="menuitem">
+            <span>課程排課週日曆</span>
+          </a>
+          <!-- <TODO> 待空間／物品預約借用模組完成後，於此新增對應選項 -->
+        </nav>
+      </div>
+      <div id="room-search" class="room-search" role="search">
+        <div class="search-input-wrap">
+          <svg class="search-icon" width="16" height="16" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <circle cx="9" cy="9" r="6" stroke="currentColor" stroke-width="2"/>
+            <path d="M13.5 13.5L17.5 17.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+          <input
+            id="room-search-input"
+            type="text"
+            autocomplete="off"
+            placeholder="搜尋教室編號或名稱（例如：268、會議室、B11）"
+            aria-label="搜尋教室"
+            aria-autocomplete="list"
+            aria-controls="room-search-results"
+          >
+          <button id="btn-search-clear" class="search-clear" type="button" aria-label="清除搜尋" hidden>✕</button>
+        </div>
+        <div id="room-search-results" class="search-dropdown" role="listbox" hidden></div>
+      </div>
+      <div class="auth-bar">
+        <button id="btn-theme-toggle" class="theme-toggle" type="button" aria-label="切換深色模式" title="切換深色模式" aria-pressed="false">
+          <svg class="icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4.5"/>
+            <path d="M12 2.5v2.2M12 19.3v2.2M4.93 4.93l1.56 1.56M17.51 17.51l1.56 1.56M2.5 12h2.2M19.3 12h2.2M4.93 19.07l1.56-1.56M17.51 6.49l1.56-1.56"/>
+          </svg>
+          <svg class="icon-moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/>
+          </svg>
+        </button>
+        <span id="user-pill" class="user-pill" hidden></span>
+        <button id="btn-open-login" type="button">管理員登入</button>
+        <button id="btn-logout" type="button" hidden>登出</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div id="workspace" class="workspace">
+      <section class="panel" aria-label="管院向量樓層平面圖與空間清單">
+        <div class="panel-header" style="margin-bottom: 0.65rem;">
+          <h2 id="floor-heading" class="floor-heading">管院樓層平面圖</h2>
+          <div class="zoom-toolbar">
+            <div class="zoom-controls" aria-label="地圖縮放控制">
+              <button id="btn-zoom-out" type="button" title="縮小">－</button>
+              <button id="btn-zoom-reset" type="button" title="重設為 100%">100%</button>
+              <button id="btn-zoom-in" type="button" title="放大">＋</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="map-body" class="map-body">
+          <div id="map-viewport" class="map-viewport">
+            <svg id="floor-svg" viewBox="0 0 1000 684" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="管理學院樓層向量平面圖"></svg>
+          </div>
+          <div id="floor-tabs" class="floor-tabs" role="tablist" aria-label="切換樓層"></div>
+        </div>
+
+        <div class="map-footer">
+          <div id="map-legend" class="legend" hidden>
+            <span class="legend-item"><span class="swatch empty"></span>無資料（未建檔）</span>
+            <span class="legend-item"><span class="swatch filled"></span>有資料</span>
+            <span class="legend-item"><span class="swatch pano"></span>含 360° 全景</span>
+          </div>
+          <span id="map-count" style="margin-left: auto;">載入地圖中…</span>
+        </div>
+
+        <div class="panel-header" style="margin-top: 1.2rem; margin-bottom: 0.4rem;">
+          <div class="list-tabs" role="tablist">
+            <button id="tab-list-filled" type="button" class="small active">有資料空間 (<span id="count-filled">0</span>)</button>
+            <button id="tab-list-empty" type="button" class="small">本層無資料空間 (<span id="count-empty">0</span>)</button>
+          </div>
+          <span id="list-status" class="status-text" style="margin: 0;"></span>
+        </div>
+        <div id="room-grid" class="room-grid"></div>
+      </section>
+
+      <div id="detail-drawer" class="detail-drawer is-settled-closed" aria-hidden="true">
+        <aside id="detail-panel" class="panel detail-panel" aria-label="教室詳細資訊與360全景">
+        <div class="panel-header" style="margin-bottom: 0; align-items: flex-start;">
+          <div>
+            <h2 id="detail-title">請從地圖選擇一間空間</h2>
+            <p id="detail-subtitle" class="status-text" style="margin-top: 0.15rem;"></p>
+          </div>
+          <div class="detail-header-actions">
+            <!-- <TODO> 待空間／物品預約借用模組完成後，替換借用連結網址 -->
+            <a id="btn-borrow-room" class="btn-link" href="#" hidden>借用</a>
+            <div id="detail-admin-actions" class="admin-actions" hidden>
+              <button id="btn-edit-room" class="small" type="button">修改</button>
+              <button id="btn-delete-room" class="small danger" type="button">清空</button>
+            </div>
+            <button id="btn-close-detail" class="small icon-close" type="button" title="關閉詳細資訊" aria-label="關閉詳細資訊">✕</button>
+          </div>
+        </div>
+
+        <div id="pano-box">
+          <div id="media-switch-bar" class="media-switch-bar" hidden>
+            <label id="media-switch-label" class="media-switch">
+              <span id="switch-lbl-photo" class="switch-label">一般照片</span>
+              <input id="media-mode-switch" type="checkbox" role="switch" aria-label="切換一般照片與 360° 全景">
+              <span class="switch-track"><span class="switch-thumb"></span></span>
+              <span id="switch-lbl-pano" class="switch-label">360° 全景</span>
+            </label>
+            <span id="switch-lock-hint" class="switch-lock-hint"></span>
+          </div>
+
+          <div id="panorama" hidden></div>
+
+          <div id="photo-gallery" class="photo-gallery" hidden>
+            <div class="photo-stage">
+              <img id="gallery-main-img" alt="教室照片">
+              <button id="btn-photo-prev" class="photo-nav prev" type="button" aria-label="上一張">‹</button>
+              <button id="btn-photo-next" class="photo-nav next" type="button" aria-label="下一張">›</button>
+              <span id="photo-counter" class="photo-counter">1 / 1</span>
+            </div>
+            <div id="photo-thumbs" class="photo-thumbs"></div>
+          </div>
+
+          <div id="pano-empty" class="pano-empty">
+            點選平面圖上的空間即可查看照片與 360° 全景
+          </div>
+        </div>
+
+        <div id="detail-empty-box" class="empty-state-box" hidden>
+          <div>
+            <span class="badge empty">無資料（未建檔）</span>
+          </div>
+          <p id="detail-empty-text">此空間目前尚未建置詳細資料。</p>
+          <div id="detail-empty-admin" hidden>
+            <button id="btn-create-selected-slot" class="primary" type="button">＋ 新增此空間資料</button>
+          </div>
+        </div>
+
+        <div id="detail-body" hidden>
+          <div class="detail-specs">
+            <div class="spec-box"><span>大樓／樓層</span><strong id="spec-location">-</strong></div>
+            <div class="spec-box"><span>空間類型</span><strong id="spec-type">-</strong></div>
+            <div class="spec-box"><span>容納人數</span><strong id="spec-capacity">-</strong></div>
+            <div class="spec-box"><span>管理單位</span><strong id="spec-manager">-</strong></div>
+          </div>
+
+          <div class="detail-block" style="margin-top: 0.8rem;">
+            <h3>空間設備</h3>
+            <div id="detail-equipment" class="chips"></div>
+          </div>
+
+          <div class="detail-block" style="margin-top: 0.8rem;">
+            <h3>說明與借用備註</h3>
+            <p id="detail-description">-</p>
+          </div>
+        </div>
+        </aside>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer" aria-label="頁尾資訊">
+    <div class="site-footer-inner">
+      <div class="footer-left">
+        <div class="footer-title-row">
+          <strong class="footer-brand">管院空間查詢系統</strong>
+          <span class="footer-version">v1.0</span>
+        </div>
+        <span class="footer-sub">國立暨南國際大學 管理學院｜115-1 軟體工程期末專案（第一組）</span>
+        <span class="footer-author">空間查詢模組：王子豪（112213022）</span>
+      </div>
+
+      <div class="footer-divider" aria-hidden="true"></div>
+
+      <div class="footer-right">
+        <div class="footer-meta-row">
+          <span class="footer-stack">FastAPI · PostgreSQL · SVG · Pannellum</span>
+          <a class="footer-github-link" href="https://github.com/youmingjie23-glitch/se-1151-project" target="_blank" rel="noopener noreferrer">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M12 2C6.48 2 2 6.58 2 12.26c0 4.54 2.87 8.39 6.84 9.75.5.09.68-.22.68-.49 0-.24-.01-.88-.01-1.72-2.78.62-3.37-1.37-3.37-1.37-.45-1.18-1.11-1.5-1.11-1.5-.91-.64.07-.63.07-.63 1 .07 1.53 1.06 1.53 1.06.89 1.56 2.34 1.11 2.91.85.09-.66.35-1.11.63-1.37-2.22-.26-4.55-1.14-4.55-5.08 0-1.12.39-2.04 1.03-2.76-.1-.26-.45-1.31.1-2.73 0 0 .84-.28 2.75 1.05a9.36 9.36 0 0 1 5 0c1.91-1.33 2.75-1.05 2.75-1.05.55 1.42.2 2.47.1 2.73.64.72 1.03 1.64 1.03 2.76 0 3.95-2.34 4.82-4.57 5.07.36.32.68.94.68 1.9 0 1.37-.01 2.48-.01 2.82 0 .27.18.59.69.49A10.26 10.26 0 0 0 22 12.26C22 6.58 17.52 2 12 2Z"/>
+            </svg>
+            <span>GitHub</span>
+          </a>
+        </div>
+        <span class="footer-note">平面圖依管院配置圖繪製，資料僅供課程展示參考，實際以管院辦公室公告為準</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Admin Login Modal -->
+  <dialog id="login-dialog">
+    <form id="login-form" method="dialog">
+      <h2>管理員登入</h2>
+      <div class="form-grid">
+        <label class="field full">帳號
+          <input name="username" autocomplete="username" required>
+        </label>
+        <label class="field full">密碼
+          <input name="password" type="password" autocomplete="current-password" required>
+        </label>
+      </div>
+      <p id="login-status" class="status-text"></p>
+      <div class="modal-footer">
+        <button id="btn-cancel-login" type="button">取消</button>
+        <button class="primary" type="submit">登入</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Admin Room Create / Edit Modal (NO X/Y coordinate inputs) -->
+  <dialog id="room-dialog">
+    <form id="room-form">
+      <h2 id="room-form-title">新增教室資料</h2>
+      <div class="form-grid">
+        <label class="field">空間編號（由地圖固定）
+          <input name="code" readonly required maxlength="50">
+        </label>
+        <label class="field">樓層（由地圖固定）
+          <input name="floor" readonly required maxlength="10">
+        </label>
+        <label class="field full">空間名稱 *
+          <input name="name" required maxlength="100" placeholder="例如：268 會議室">
+        </label>
+        <label class="field">空間類型 *
+          <input name="room_type" list="room-type-options" required maxlength="50">
+          <datalist id="room-type-options">
+            <option value="一般教室">
+            <option value="專業教室">
+            <option value="實驗室">
+            <option value="個案教室">
+            <option value="個案階梯教室">
+            <option value="會議廳">
+            <option value="會議室">
+            <option value="演講廳">
+            <option value="研討室">
+            <option value="研究室">
+            <option value="教師研究室">
+            <option value="辦公室">
+            <option value="系學會">
+          </datalist>
+        </label>
+        <label class="field">容納人數
+          <input name="capacity" type="number" min="1" max="5000" placeholder="例如：50">
+        </label>
+        <label class="field full">管理單位
+          <input name="manager_unit" maxlength="100" value="管理學院辦公室">
+        </label>
+        <label class="field full">設備清單（可用頓號「、」分隔）
+          <input name="equipment" placeholder="例如：投影機、投影布幕、智慧講桌、無線麥克風、白板、冷氣">
+        </label>
+        <label class="field full">說明與借用備註
+          <textarea name="description" rows="2" placeholder="例如：課程上課優先，課餘借用請洽管院辦公室。"></textarea>
+        </label>
+        <label class="field full">360° 全景照片網址（或下方直接上傳）
+          <input name="panorama_url" placeholder="/static/panoramas/... 或 https://...">
+        </label>
+        <label class="field full">上傳 360° 全景圖檔（JPG / PNG / WEBP，上限 15 MB）
+          <input id="panorama-file" type="file" accept="image/jpeg,image/png,image/webp">
+        </label>
+        <div class="field full">
+          <span id="form-photos-label">一般照片（最多 4 張，目前已上傳 0 / 4 張）</span>
+          <input id="photos-file" type="file" accept="image/jpeg,image/png,image/webp" multiple>
+          <div id="form-photo-list" class="form-photo-list" hidden></div>
+        </div>
+      </div>
+      <p id="room-form-status" class="status-text"></p>
+      <div class="modal-footer">
+        <button id="btn-cancel-room" type="button">取消</button>
+        <button id="btn-save-room" class="primary" type="submit">儲存</button>
+      </div>
+    </form>
+  </dialog>
+
+</body>
+</html>

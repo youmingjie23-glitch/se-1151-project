@@ -61,13 +61,6 @@ class TeacherOption(BaseModel):
     username: str
 
 
-class Room(BaseModel):
-    id: int
-    code: str
-    name: str
-    capacity: int | None
-
-
 def unauthorized(detail: str = "登入已失效或尚未登入") -> HTTPException:
     return HTTPException(401, detail, headers={"WWW-Authenticate": "Bearer"})
 
@@ -234,9 +227,3 @@ def list_teachers(admin: Admin):
             ORDER BY username, id
             """
         ).fetchall()
-
-
-@router.get("/rooms", response_model=list[Room])
-def rooms(account: CurrentUser):
-    with connect() as db:
-        return db.execute("SELECT id, code, name, capacity FROM rooms ORDER BY code").fetchall()
