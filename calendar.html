@@ -29,7 +29,7 @@
     .course { background: #eef7f4; border-inline-start: .2rem solid #24786c; border-radius: .35rem; margin: .5rem; padding: .5rem; overflow-wrap: anywhere; }
     .course p { margin: .2rem 0 0; color: #36515c; font-size: .84rem; }
     .course strong { display: block; }
-    .course[draggable="true"] { cursor: grab; }
+    .course[data-schedule-id] { cursor: grab; user-select: none; }
     .slots { max-height: 15rem; overflow: auto; margin: .5rem; }
     .slot { padding: .25rem .5rem; border-top: 1px dashed #bacbd0; font-size: .84rem; color: #36515c; }
     .slot.active { background: #d3ede7; outline: 1px solid #17645b; outline-offset: -1px; }
@@ -166,6 +166,7 @@
     preferred_room: "希望教室時段重疊",
   };
   const weekdays = ["星期一", "星期二", "星期三", "星期四", "星期五", "星期六", "星期日"];
+  const TOKEN_KEY = "se1151_access_token";
   let token = null;
   let monday = currentMonday();
   let requestNumber = 0;
@@ -325,22 +326,33 @@
         card.className = "course";
         if (isAdmin) {
           card.dataset.scheduleId = course.id;
-          card.draggable = true;
-          card.addEventListener("dragstart", event => {
-            if (savingMove) {
-              event.preventDefault();
-              return;
-            }
+          card.addEventListener("pointerdown", event => {
+            if (event.button !== 0 || !event.isPrimary || savingMove) return;
+            card.setPointerCapture(event.pointerId);
             draggedCourse = course;
-            event.dataTransfer.setData("text/plain", String(course.id));
-            event.dataTransfer.effectAllowed = "move";
           });
-          card.addEventListener("dragend", () => { draggedCourse = null; });
+          card.addEventListener("pointermove", event => {
+            if (draggedCourse !== course || !card.hasPointerCapture(event.pointerId)) return;
+            const target = slotAtPointer(event);
+            calendar.querySelector(".slot.active")?.classList.remove("active");
+            target?.classList.add("active");
+          });
+          card.addEventListener("pointerup", event => {
+            if (draggedCourse !== course || !card.hasPointerCapture(event.pointerId)) return;
+            const target = slotAtPointer(event);
+            clearDrag();
+            if (target && !savingMove) saveMove(course, target.dataset.date, target.dataset.start);
+          });
+          card.addEventListener("lostpointercapture", clearDrag);
         }
         const timeRange = course.start_time.slice(0, 5) + "–" + course.end_time.slice(0, 5);
         const room = course.preferred_room?.name ?? "未指定";
         card.append(element("p", timeRange), element("strong", course.title),
           element("p", "教師：" + course.teacher_username), element("p", "希望教室：" + room));
+        for (const overlap of course.reservation_overlaps) {
+          const range = overlap.start_time.slice(0, 5) + "-" + overlap.end_time.slice(0, 5);
+          card.append(element("p", "希望教室與已核准借用重疊：" + range));
+        }
         column.append(card);
       }
       if (isAdmin) column.append(renderSlots(date));
@@ -577,6 +589,15 @@
     }
   }
 
+  function slotAtPointer(event) {
+    return document.elementFromPoint(event.clientX, event.clientY)?.closest(".slot");
+  }
+
+  function clearDrag() {
+    draggedCourse = null;
+    calendar.querySelector(".slot.active")?.classList.remove("active");
+  }
+
   function renderSlots(date) {
     const slots = document.createElement("div");
     slots.className = "slots";
@@ -584,21 +605,8 @@
       const start = formatTime(minute * 60_000_000);
       const slot = element("div", start.slice(0, 5));
       slot.className = "slot";
-      slot.addEventListener("dragover", event => {
-        if (!draggedCourse || savingMove) return;
-        event.preventDefault();
-        event.dataTransfer.dropEffect = "move";
-        slot.classList.add("active");
-      });
-      slot.addEventListener("dragleave", () => slot.classList.remove("active"));
-      slot.addEventListener("drop", event => {
-        slot.classList.remove("active");
-        if (!draggedCourse || savingMove) return;
-        event.preventDefault();
-        const course = draggedCourse;
-        draggedCourse = null;
-        saveMove(course, date, start);
-      });
+      slot.dataset.date = date;
+      slot.dataset.start = start;
       slots.append(slot);
     }
     return slots;
@@ -650,6 +658,7 @@
   }
 
   function showLogin(message = "") {
+    if (token && sessionStorage.getItem(TOKEN_KEY) === token) sessionStorage.removeItem(TOKEN_KEY);
     token = null;
     isAdmin = false;
     teacherRooms.clear();
@@ -716,6 +725,51 @@
     }
   }
 
+  async function openSession(sessionToken) {
+    const profile = await fetch("/auth/me", {headers: {Authorization: "Bearer " + sessionToken}});
+    if (profile.status === 401) {
+      if (sessionStorage.getItem(TOKEN_KEY) === sessionToken) sessionStorage.removeItem(TOKEN_KEY);
+      throw new Error("登入已失效，請重新登入。");
+    }
+    if (!profile.ok) throw new Error("無法取得帳號資料，請重新登入。");
+    const {role} = await profile.json();
+    isAdmin = role === "admin";
+    moveHelp.hidden = !isAdmin;
+    token = sessionToken;
+    sessionStorage.setItem(TOKEN_KEY, token);
+    login.reset();
+    login.hidden = true;
+    logout.hidden = false;
+    week.hidden = false;
+    monday = currentMonday();
+    const loadingWeek = loadWeek();
+    const loadingAdmin = isAdmin ? Promise.all([loadAllSchedules(), loadAdminAddOptions()]) : null;
+    if (role === "teacher") {
+      const session = token;
+      mine.hidden = false;
+      mineAdd.disabled = true;
+      const [rooms, courses] = await Promise.allSettled([
+        authenticatedRequest("/rooms", session),
+        authenticatedRequest("/official-courses", session),
+      ]);
+      if (token === session) {
+        if (rooms.status === "fulfilled") {
+          teacherRooms = new Map(rooms.value.map(room => [room.id, room.name]));
+        } else {
+          roomStatus.textContent = "無法載入教室選項。";
+        }
+        if (courses.status === "fulfilled") {
+          officialCourses = courses.value;
+        } else {
+          officialCourseStatus.textContent = "無法載入官方課程選項，編輯時仍可保留原關聯。";
+        }
+        mineAdd.disabled = false;
+        await loadMine();
+      }
+    }
+    await Promise.all([loadingWeek, loadingAdmin]);
+  }
+
   login.addEventListener("submit", async event => {
     event.preventDefault();
     const button = login.querySelector("button");
@@ -729,43 +783,7 @@
       });
       const result = await response.json();
       if (!response.ok) throw new Error(typeof result.detail === "string" ? result.detail : "登入失敗，請確認帳號與密碼。");
-      const profile = await fetch("/auth/me", {headers: {Authorization: "Bearer " + result.access_token}});
-      if (!profile.ok) throw new Error("無法取得帳號資料，請重新登入。");
-      const {role} = await profile.json();
-      isAdmin = role === "admin";
-      moveHelp.hidden = !isAdmin;
-      token = result.access_token;
-      login.reset();
-      login.hidden = true;
-      logout.hidden = false;
-      week.hidden = false;
-      monday = currentMonday();
-      const loadingWeek = loadWeek();
-      const loadingAdmin = isAdmin ? Promise.all([loadAllSchedules(), loadAdminAddOptions()]) : null;
-      if (role === "teacher") {
-        const session = token;
-        mine.hidden = false;
-        mineAdd.disabled = true;
-        const [rooms, courses] = await Promise.allSettled([
-          authenticatedRequest("/rooms", session),
-          authenticatedRequest("/official-courses", session),
-        ]);
-        if (token === session) {
-          if (rooms.status === "fulfilled") {
-            teacherRooms = new Map(rooms.value.map(room => [room.id, room.name]));
-          } else {
-            roomStatus.textContent = "無法載入教室選項。";
-          }
-          if (courses.status === "fulfilled") {
-            officialCourses = courses.value;
-          } else {
-            officialCourseStatus.textContent = "無法載入官方課程選項，編輯時仍可保留原關聯。";
-          }
-          mineAdd.disabled = false;
-          await loadMine();
-        }
-      }
-      await Promise.all([loadingWeek, loadingAdmin]);
+      await openSession(result.access_token);
     } catch (error) {
       loginStatus.textContent = error instanceof TypeError ? "無法連線，請再試一次。" : error.message;
     } finally {
@@ -784,6 +802,28 @@
     } catch {
       if (!token) loginStatus.textContent = "無法確認伺服器已登出。";
     }
+  });
+
+  async function restoreSession() {
+    const stored = sessionStorage.getItem(TOKEN_KEY);
+    if (!stored) {
+      if (token) showLogin();
+      return;
+    }
+    const button = login.querySelector("button");
+    button.disabled = true;
+    try {
+      await openSession(stored);
+    } catch (error) {
+      showLogin(error.message);
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  restoreSession();
+  window.addEventListener("pageshow", event => {
+    if (event.persisted) restoreSession();
   });
 
   document.querySelector("#prev").onclick = () => { monday = addDays(monday, -7); loadWeek(); };

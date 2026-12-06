@@ -77,6 +77,11 @@ class OfficialCourseOption(BaseModel):
     title: str
 
 
+class ReservationOverlap(BaseModel):
+    start_time: time
+    end_time: time
+
+
 class WeekSchedule(BaseModel):
     id: int
     title: str
@@ -85,6 +90,7 @@ class WeekSchedule(BaseModel):
     start_time: time
     end_time: time
     preferred_room: WeekRoom | None
+    reservation_overlaps: list[ReservationOverlap]
 
 
 class SchedulePatch(BaseModel):
@@ -198,7 +204,18 @@ def list_week_schedules(
                    s.class_date, s.start_time, s.end_time,
                    CASE WHEN r.id IS NOT NULL THEN
                        json_build_object('id', r.id, 'code', r.code, 'name', r.name)
-                   END AS preferred_room
+                   END AS preferred_room,
+                   COALESCE((
+                       SELECT json_agg(
+                           json_build_object('start_time', b.start_time, 'end_time', b.end_time)
+                           ORDER BY b.start_time, b.id
+                       )
+                       FROM reservations AS b
+                       WHERE b.room_id = s.preferred_room_id
+                         AND b.reservation_date = s.class_date
+                         AND b.status = 'approved'
+                         AND b.start_time < s.end_time AND s.start_time < b.end_time
+                   ), '[]'::json) AS reservation_overlaps
             FROM course_schedules AS s
             JOIN users AS u ON u.id = s.teacher_id
             LEFT JOIN rooms AS r ON r.id = s.preferred_room_id

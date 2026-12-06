@@ -61,6 +61,14 @@ class TeacherOption(BaseModel):
     username: str
 
 
+class Room(BaseModel):
+    id: int
+    code: str
+    name: str
+    capacity: int | None
+
+
+
 def unauthorized(detail: str = "登入已失效或尚未登入") -> HTTPException:
     return HTTPException(401, detail, headers={"WWW-Authenticate": "Bearer"})
 

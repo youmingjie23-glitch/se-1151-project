@@ -6,6 +6,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from auth import router
+from reservations import router as reservations_router
 from schedules import router as schedules_router
 from spaces.rooms import router as rooms_router
 
@@ -13,6 +14,7 @@ app = FastAPI(title="1151 SE 學期專案")
 app.include_router(router)
 app.include_router(rooms_router)
 app.include_router(schedules_router)
+app.include_router(reservations_router)
 
 STATIC_DIR = Path(__file__).with_name("static")
 (STATIC_DIR / "panoramas").mkdir(parents=True, exist_ok=True)
@@ -52,3 +54,8 @@ async def validation_error(request: Request, error: RequestValidationError):
 @app.get("/")
 def home():
     return {"message": "FastAPI 啟動成功"}
+
+
+@app.get("/ui", include_in_schema=False)
+def ui_page():
+    return FileResponse(STATIC_DIR / "index.html")

@@ -1031,9 +1031,8 @@ function renderMedia(room) {
   });
 }
 
-// <TODO> 待空間／物品預約借用模組確定網址後，於此回傳實際借用連結（例如 `/reservations?room_id=${room.id}&code=${encodeURIComponent(room.code)}`）
 function buildBorrowUrl(room) {
-  return "#";
+  return `/ui?room_id=${encodeURIComponent(room.id)}`;
 }
 
 let detailCloseTimer = 0;
