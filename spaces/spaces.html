@@ -17,8 +17,16 @@
   </script>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pannellum@2.5.6/build/pannellum.css">
   <script defer src="https://cdn.jsdelivr.net/npm/pannellum@2.5.6/build/pannellum.js"></script>
-  <link rel="stylesheet" href="/spaces/spaces.css?v=12">
-  <script defer src="/spaces/spaces.js?v=5"></script>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+  <link rel="stylesheet" href="/spaces/spaces.css?v=21">
+  <script defer src="/spaces/spaces.js?v=20"></script>
 </head>
 <body>
   <header class="topbar">
@@ -35,10 +43,12 @@
             <span>管院空間查詢系統</span>
             <span class="menu-check" aria-hidden="true">✓</span>
           </a>
+          <a href="/ui" role="menuitem">
+            <span>空間／物品預約借用</span>
+          </a>
           <a href="/calendar" role="menuitem">
             <span>課程排課週日曆</span>
           </a>
-          <!-- <TODO> 待空間／物品預約借用模組完成後，於此新增對應選項 -->
         </nav>
       </div>
       <div id="room-search" class="room-search" role="search">
@@ -93,7 +103,35 @@
 
         <div id="map-body" class="map-body">
           <div id="map-viewport" class="map-viewport">
+            <button id="btn-toggle-3d" class="map-mode-toggle" type="button" aria-pressed="false" title="切換至 3D 立體平面圖">
+              <svg class="icon-3d" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 2.5 20.5 7v10L12 21.5 3.5 17V7L12 2.5Z"/>
+                <path d="M12 21.5V12"/>
+                <path d="M20.5 7 12 12 3.5 7"/>
+              </svg>
+              <svg class="icon-2d" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden>
+                <rect x="3" y="4" width="18" height="16" rx="2"/>
+                <path d="M3 10h18M10 10v10"/>
+              </svg>
+              <span id="btn-toggle-3d-label">3D</span>
+            </button>
+
+            <div id="map-3d-toolbar" class="map-3d-toolbar" role="toolbar" aria-label="3D 檢視控制" hidden>
+              <div class="seg-3d" role="group" aria-label="檢視模式">
+                <button id="btn-3d-single" class="active" type="button">單層 3D</button>
+                <button id="btn-3d-stack" type="button">全棟 B1–5F 疊層</button>
+              </div>
+              <div class="seg-3d" role="group" aria-label="視角切換">
+                <button id="btn-3d-iso" type="button">等角 3D</button>
+                <button id="btn-3d-top" type="button">俯視 2D</button>
+                <button id="btn-3d-front" type="button">正面</button>
+              </div>
+              <button id="btn-3d-shadows" class="btn-3d-shadow active" type="button" aria-pressed="true" title="關閉即時陰影以提升效能">光影：開</button>
+            </div>
+
             <svg id="floor-svg" viewBox="0 0 1000 684" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="管理學院樓層向量平面圖"></svg>
+            <div id="map-3d-stage" class="map-3d-stage" hidden></div>
+            <div id="map-3d-tooltip" class="map-3d-tooltip" aria-hidden="true"></div>
           </div>
           <div id="floor-tabs" class="floor-tabs" role="tablist" aria-label="切換樓層"></div>
         </div>
@@ -119,19 +157,20 @@
 
       <div id="detail-drawer" class="detail-drawer is-settled-closed" aria-hidden="true">
         <aside id="detail-panel" class="panel detail-panel" aria-label="教室詳細資訊與360全景">
-        <div class="panel-header" style="margin-bottom: 0; align-items: flex-start;">
-          <div>
-            <h2 id="detail-title">請從地圖選擇一間空間</h2>
-            <p id="detail-subtitle" class="status-text" style="margin-top: 0.15rem;"></p>
+        <div class="detail-head">
+          <div class="detail-head-top">
+            <div class="detail-title-group">
+              <h2 id="detail-title">請從地圖選擇一間空間</h2>
+              <p id="detail-subtitle" class="status-text"></p>
+            </div>
+            <button id="btn-close-detail" class="small icon-close" type="button" title="關閉詳細資訊" aria-label="關閉詳細資訊">✕</button>
           </div>
           <div class="detail-header-actions">
-            <!-- <TODO> 待空間／物品預約借用模組完成後，替換借用連結網址 -->
             <a id="btn-borrow-room" class="btn-link" href="#" hidden>借用</a>
             <div id="detail-admin-actions" class="admin-actions" hidden>
               <button id="btn-edit-room" class="small" type="button">修改</button>
               <button id="btn-delete-room" class="small danger" type="button">清空</button>
             </div>
-            <button id="btn-close-detail" class="small icon-close" type="button" title="關閉詳細資訊" aria-label="關閉詳細資訊">✕</button>
           </div>
         </div>
 
@@ -212,6 +251,14 @@
       <div class="footer-right">
         <div class="footer-meta-row">
           <span class="footer-stack">FastAPI · PostgreSQL · SVG · Pannellum</span>
+          <button id="btn-open-guide" class="footer-github-link" type="button">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="10"/>
+              <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/>
+              <line x1="12" y1="17" x2="12.01" y2="17"/>
+            </svg>
+            <span>使用導覽</span>
+          </button>
           <a class="footer-github-link" href="https://github.com/youmingjie23-glitch/se-1151-project" target="_blank" rel="noopener noreferrer">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
               <path d="M12 2C6.48 2 2 6.58 2 12.26c0 4.54 2.87 8.39 6.84 9.75.5.09.68-.22.68-.49 0-.24-.01-.88-.01-1.72-2.78.62-3.37-1.37-3.37-1.37-.45-1.18-1.11-1.5-1.11-1.5-.91-.64.07-.63.07-.63 1 .07 1.53 1.06 1.53 1.06.89 1.56 2.34 1.11 2.91.85.09-.66.35-1.11.63-1.37-2.22-.26-4.55-1.14-4.55-5.08 0-1.12.39-2.04 1.03-2.76-.1-.26-.45-1.31.1-2.73 0 0 .84-.28 2.75 1.05a9.36 9.36 0 0 1 5 0c1.91-1.33 2.75-1.05 2.75-1.05.55 1.42.2 2.47.1 2.73.64.72 1.03 1.64 1.03 2.76 0 3.95-2.34 4.82-4.57 5.07.36.32.68.94.68 1.9 0 1.37-.01 2.48-.01 2.82 0 .27.18.59.69.49A10.26 10.26 0 0 0 22 12.26C22 6.58 17.52 2 12 2Z"/>
@@ -223,6 +270,236 @@
       </div>
     </div>
   </footer>
+
+  <!-- System Usage Guide Modal (5 Animated Slides) -->
+  <dialog id="guide-dialog" class="guide-dialog" aria-labelledby="guide-dialog-title">
+    <div class="guide-header">
+      <h2 id="guide-dialog-title">使用導覽</h2>
+      <button id="btn-close-guide" class="small icon-close" type="button" title="關閉" aria-label="關閉使用導覽">✕</button>
+    </div>
+
+    <div class="guide-stage">
+      <!-- Slide 1: 2D Pan / Zoom / Double-click reset + Floor Wheel -->
+      <section class="guide-slide is-active" data-slide-index="0">
+        <div class="guide-visual g-scene-1" aria-hidden="true">
+          <div class="g1-layout">
+            <div class="g1-viewport">
+              <div class="g1-map">
+                <div class="g-room g1-r1">260</div>
+                <div class="g-room g1-r2 is-accent">268</div>
+                <div class="g-room g1-r3">206</div>
+                <div class="g-room g1-r4">210</div>
+                <div class="g1-corridor"></div>
+                <div class="g-room g1-r5">241</div>
+                <div class="g-room g1-r6">228</div>
+                <div class="g-room g1-r7">215</div>
+              </div>
+              <span class="g1-zoom-chip"></span>
+              <span class="g-ripple g1-dbl-ripple-1"></span>
+              <span class="g-ripple g1-dbl-ripple-2"></span>
+            </div>
+            <div class="g1-tabs">
+              <span class="g1-tab g1-tab-3f">3F</span>
+              <span class="g1-tab g1-tab-2f">2F</span>
+              <span class="g1-tab g1-tab-1f">1F</span>
+            </div>
+          </div>
+          <div class="g-cursor g1-cursor"></div>
+        </div>
+        <h3 class="guide-slide-title">平面圖瀏覽與切樓層</h3>
+        <div class="guide-pills">
+          <span class="guide-pill">滾輪縮放</span>
+          <span class="guide-pill">拖曳平移</span>
+          <span class="guide-pill">雙擊空白回 100%</span>
+          <span class="guide-pill">右側頁籤滾輪切層</span>
+        </div>
+      </section>
+
+      <!-- Slide 2: Click Room Focus + Detail Drawer + Photo / 360 Switch -->
+      <section class="guide-slide" data-slide-index="1" hidden>
+        <div class="guide-visual g-scene-2" aria-hidden="true">
+          <div class="g2-layout">
+            <div class="g2-viewport">
+              <div class="g2-map">
+                <div class="g-room g2-r1">260</div>
+                <div class="g-room g2-r2">268</div>
+                <div class="g-room g2-r3">206</div>
+                <div class="g2-corridor"></div>
+                <div class="g-room g2-r4">241</div>
+                <div class="g-room g2-r5">228</div>
+              </div>
+              <span class="g-ripple g2-click-ripple"></span>
+            </div>
+            <div class="g2-drawer">
+              <div class="g2-d-head">
+                <span class="g2-d-title">268 會議室</span>
+                <span class="g2-d-close">✕</span>
+              </div>
+              <div class="g2-d-actions">
+                <span class="g2-d-borrow">借用</span>
+                <span class="g2-d-spec"></span>
+              </div>
+              <div class="g2-switch-row">
+                <span class="g2-sw-lbl g2-sw-photo">照片</span>
+                <span class="g2-sw-track"><span class="g2-sw-thumb"></span></span>
+                <span class="g2-sw-lbl g2-sw-pano">360°</span>
+              </div>
+              <div class="g2-media-box">
+                <div class="g2-photo-card">
+                  <span class="g2-sun"></span>
+                  <span class="g2-hill-1"></span>
+                  <span class="g2-hill-2"></span>
+                </div>
+                <div class="g2-pano-card">
+                  <span class="g2-pano-ring"></span>
+                  <span class="g2-pano-badge">360°</span>
+                </div>
+              </div>
+              <div class="g2-borrow-toast">
+                <span class="g2-bt-badge">預約借用</span>
+                <span class="g2-bt-name">268 會議室 ↗</span>
+              </div>
+            </div>
+          </div>
+          <span class="g-ripple g2-borrow-ripple"></span>
+          <div class="g-cursor g2-cursor"></div>
+        </div>
+        <h3 class="guide-slide-title">教室聚焦、詳情與借用</h3>
+        <div class="guide-pills">
+          <span class="guide-pill">點擊自動聚焦</span>
+          <span class="guide-pill">照片／360° 切換</span>
+          <span class="guide-pill">點「借用」前往預約</span>
+          <span class="guide-pill">再點一次或 ✕ 關閉</span>
+        </div>
+      </section>
+
+      <!-- Slide 3: 2D -> 3D Single Floor Tilt + Double-click back to Top-down -->
+      <section class="guide-slide" data-slide-index="2" hidden>
+        <div class="guide-visual g-scene-3" aria-hidden="true">
+          <span class="g3-toggle-btn">
+            <span class="g3-cube-icon"></span>
+            <span class="g3-btn-txt"></span>
+          </span>
+          <div class="g3-perspective">
+            <div class="g3-plane">
+              <div class="g3-corridor"></div>
+              <div class="g3-block g3-b1"><span>260</span></div>
+              <div class="g3-block g3-b2 is-accent"><span>268</span></div>
+              <div class="g3-block g3-b3"><span>206</span></div>
+              <div class="g3-block g3-b4"><span>241</span></div>
+              <div class="g3-block g3-b5"><span>228</span></div>
+              <div class="g3-block g3-b6"><span>215</span></div>
+            </div>
+          </div>
+          <span class="g-ripple g3-btn-ripple"></span>
+          <span class="g-ripple g3-dbl-ripple-1"></span>
+          <span class="g-ripple g3-dbl-ripple-2"></span>
+          <div class="g-cursor g3-cursor"></div>
+        </div>
+        <h3 class="guide-slide-title">2D／3D 立體視角切換</h3>
+        <div class="guide-pills">
+          <span class="guide-pill">左上角切換 2D／3D</span>
+          <span class="guide-pill">聚焦同步保留</span>
+          <span class="guide-pill">雙擊空白回俯視 2D</span>
+        </div>
+      </section>
+
+      <!-- Slide 4: Full Building B1-5F Stack & Parting Floors on Room Click -->
+      <section class="guide-slide" data-slide-index="3" hidden>
+        <div class="guide-visual g-scene-4" aria-hidden="true">
+          <div class="g4-toolbar">
+            <span class="g4-pill g4-p-single">單層</span>
+            <span class="g4-pill g4-p-stack">全棟 B1–5F</span>
+            <span class="g4-pill g4-p-all">全樓層</span>
+          </div>
+          <div class="g4-perspective">
+            <div class="g4-stack">
+              <div class="g4-floor g4-f1"><span class="g4-flbl">B1</span></div>
+              <div class="g4-floor g4-f2"><span class="g4-flbl">1F</span></div>
+              <div class="g4-floor g4-f3">
+                <span class="g4-flbl">2F</span>
+                <span class="g4-target-room">268</span>
+              </div>
+              <div class="g4-floor g4-f4"><span class="g4-flbl">3F</span></div>
+              <div class="g4-floor g4-f5"><span class="g4-flbl">4F</span></div>
+            </div>
+          </div>
+          <span class="g-ripple g4-click-ripple"></span>
+          <div class="g-cursor g4-cursor"></div>
+        </div>
+        <h3 class="guide-slide-title">全棟疊層與樓層拉開</h3>
+        <div class="guide-pills">
+          <span class="guide-pill">全棟 B1–5F 疊層</span>
+          <span class="guide-pill">全樓層檢視</span>
+          <span class="guide-pill">點選自動拉開上下層</span>
+        </div>
+      </section>
+
+      <!-- Slide 5: Quick Search + Module Switcher + Dark Mode -->
+      <section class="guide-slide" data-slide-index="4" hidden>
+        <div class="guide-visual g-scene-5" aria-hidden="true">
+          <div class="g5-shell">
+            <div class="g5-topbar">
+              <span class="g5-mod-trigger">空間查詢 ⌄</span>
+              <div class="g5-search-box">
+                <span class="g5-search-icon">⌕</span>
+                <span class="g5-search-text">268</span>
+              </div>
+              <span class="g5-theme-btn">
+                <span class="g5-moon">☾</span>
+                <span class="g5-sun">☀</span>
+              </span>
+            </div>
+            <div class="g5-mod-menu">
+              <span class="g5-mod-item is-cur">空間查詢 ✓</span>
+              <span class="g5-mod-item">預約借用</span>
+              <span class="g5-mod-item">排課週日曆</span>
+            </div>
+            <div class="g5-search-drop">
+              <span class="g5-s-tag">2F</span>
+              <span class="g5-s-name">268 會議室</span>
+            </div>
+            <div class="g5-body">
+              <div class="g5-mini-map">
+                <span class="g5-r g5-r1">260</span>
+                <span class="g5-r g5-r2">268</span>
+                <span class="g5-r g5-r3">206</span>
+                <span class="g5-r g5-r4">241</span>
+                <span class="g5-r g5-r5">228</span>
+              </div>
+            </div>
+          </div>
+          <div class="g-cursor g5-cursor"></div>
+        </div>
+        <h3 class="guide-slide-title">快速搜尋與系統功能</h3>
+        <div class="guide-pills">
+          <span class="guide-pill">編號／名稱即時搜尋</span>
+          <span class="guide-pill">左上切換系統模組</span>
+          <span class="guide-pill">右上淺／深色模式</span>
+        </div>
+      </section>
+    </div>
+
+    <div class="guide-nav">
+      <button id="btn-guide-prev" class="guide-arrow" type="button" aria-label="上一個介紹">‹</button>
+      <div id="guide-dots" class="guide-dots" role="tablist" aria-label="介紹分頁">
+        <button type="button" class="guide-dot active" data-slide="0" role="tab" aria-selected="true" aria-label="第 1 頁：平面圖瀏覽與切樓層"></button>
+        <button type="button" class="guide-dot" data-slide="1" role="tab" aria-selected="false" aria-label="第 2 頁：教室聚焦、詳情與借用"></button>
+        <button type="button" class="guide-dot" data-slide="2" role="tab" aria-selected="false" aria-label="第 3 頁：2D／3D 立體視角切換"></button>
+        <button type="button" class="guide-dot" data-slide="3" role="tab" aria-selected="false" aria-label="第 4 頁：全棟疊層與樓層拉開"></button>
+        <button type="button" class="guide-dot" data-slide="4" role="tab" aria-selected="false" aria-label="第 5 頁：快速搜尋與系統功能"></button>
+      </div>
+      <button id="btn-guide-next" class="guide-arrow" type="button" aria-label="下一個介紹">›</button>
+    </div>
+
+    <div class="guide-footer">
+      <label class="guide-dont-show">
+        <input id="guide-dont-show" type="checkbox">
+        <span>不再顯示此資訊</span>
+      </label>
+      <span id="guide-step-counter" class="guide-counter">1 / 5</span>
+    </div>
+  </dialog>
 
   <!-- Admin Login Modal -->
   <dialog id="login-dialog">

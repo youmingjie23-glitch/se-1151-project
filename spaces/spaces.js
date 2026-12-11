@@ -15,7 +15,7 @@ let selectedSlotCode = null;
 let listTab = "filled";
 let editingRoomId = null;
 let panoViewer = null;
-let mediaMode = "pano";      // "pano" | "photo"
+let mediaMode = "photo";     // "photo" | "pano"
 let activePhotoIndex = 0;
 let formPhotos = [];         // Up to 4 regular photo URLs in modal
 let mediaVersion = Date.now();
@@ -48,6 +48,26 @@ const mapViewport = $("#map-viewport");
 const floorSvg = $("#floor-svg");
 const mapCount = $("#map-count");
 const btnZoomReset = $("#btn-zoom-reset");
+const zoomToolbar = $(".zoom-toolbar");
+const btnToggle3D = $("#btn-toggle-3d");
+const btnToggle3DLabel = $("#btn-toggle-3d-label");
+const iconToggle3D = btnToggle3D?.querySelector(".icon-3d");
+const iconToggle2D = btnToggle3D?.querySelector(".icon-2d");
+const map3DToolbar = $("#map-3d-toolbar");
+const map3DStage = $("#map-3d-stage");
+const map3DTooltip = $("#map-3d-tooltip");
+const btn3DSingle = $("#btn-3d-single");
+const btn3DStack = $("#btn-3d-stack");
+const btn3DIso = $("#btn-3d-iso");
+const btn3DTop = $("#btn-3d-top");
+const btn3DFront = $("#btn-3d-front");
+const btn3DShadows = $("#btn-3d-shadows");
+
+let mapMode = "2d"; // "2d" | "3d"
+let viewer3d = null;
+let viewer3dLoading = false;
+let viewer3dState = { viewMode: "single", stackShowAll: false, shadowsEnabled: true };
+let btnAllFloorsTab = null;
 
 const roomGrid = $("#room-grid");
 const listStatus = $("#list-status");
@@ -154,6 +174,10 @@ function clearZoomInlineSize() {
 }
 
 function syncZoomLayout(nextScale, { animate = true } = {}) {
+  if (mapMode === "3d") {
+    clearZoomInlineSize();
+    return;
+  }
   const zoomed = nextScale > 1.001;
   const inFocusMode = !workspace.classList.contains("detail-open") && window.innerWidth > 640;
 
@@ -194,7 +218,7 @@ function syncZoomLayout(nextScale, { animate = true } = {}) {
 mapViewport.addEventListener("transitionend", (e) => {
   if (e.propertyName === "width" && zoomScale <= 1.001) {
     clearZoomInlineSize();
-    vb = { x: 0, y: 0, w: BASE_W, h: BASE_H };
+    vb = getResetViewBox();
     applyViewBox();
   }
 });
@@ -204,6 +228,7 @@ const mapResizeObserver = new ResizeObserver(() => {
   if (resizeRafId) return;
   resizeRafId = requestAnimationFrame(() => {
     resizeRafId = 0;
+    if (focusAnimId || mapMode === "3d") return;
     const cx = vb.x + vb.w / 2;
     const cy = vb.y + vb.h / 2;
     const nextH = BASE_H / zoomScale;
@@ -238,17 +263,21 @@ function applyViewBox() {
   btnZoomReset.textContent = Math.round(zoomScale * 100) + "%";
 }
 
+function getResetViewBox() {
+  const nextH = BASE_H;
+  const nextW = nextH * getViewportAspect();
+  return clampViewBox({ x: (BASE_W - nextW) / 2, y: 0, w: nextW, h: nextH });
+}
+
 function resetZoom() {
   cancelFocusAnim();
   zoomScale = 1;
   syncZoomLayout(1, { animate: true });
-  const nextH = BASE_H;
-  const nextW = nextH * getViewportAspect();
-  vb = clampViewBox({ x: (BASE_W - nextW) / 2, y: 0, w: nextW, h: nextH });
+  vb = getResetViewBox();
   applyViewBox();
 }
 
-function animateResetZoom() {
+function animateResetZoom({ syncLayout = true, duration = 340 } = {}) {
   if (zoomScale <= 1.001) return;
   cancelFocusAnim();
   const startScale = zoomScale;
@@ -257,14 +286,17 @@ function animateResetZoom() {
   const targetCx = BASE_W / 2;
   const targetCy = BASE_H / 2;
 
-  // Trigger smooth width collapse in sync with viewBox zoom-out
-  syncZoomLayout(1, { animate: true });
+  if (syncLayout) {
+    // Trigger smooth width collapse in sync with viewBox zoom-out
+    syncZoomLayout(1, { animate: true });
+  } else {
+    clearZoomInlineSize();
+  }
 
-  const duration = 300;
   const startTime = performance.now();
 
   function step(now) {
-    const t = Math.min(1, (now - startTime) / duration);
+    const t = Math.max(0, Math.min(1, (now - startTime) / duration));
     const ease = 1 - Math.pow(1 - t, 3);
     zoomScale = startScale + (1 - startScale) * ease;
     const cx = startCx + (targetCx - startCx) * ease;
@@ -284,7 +316,7 @@ function animateResetZoom() {
       zoomScale = 1;
       focusAnimId = 0;
       if (!mapBody.classList.contains("is-zoomed")) {
-        vb = { x: 0, y: 0, w: BASE_W, h: BASE_H };
+        vb = getResetViewBox();
         applyViewBox();
       }
     }
@@ -292,9 +324,32 @@ function animateResetZoom() {
   focusAnimId = requestAnimationFrame(step);
 }
 
+function getFocusTargetScale(slot) {
+  if (slot.w < 5) return 2.6;
+  if (slot.w > 18) return 1.65;
+  return 2.05;
+}
+
+function focusOnSlotImmediate(slot) {
+  cancelFocusAnim();
+  zoomScale = getFocusTargetScale(slot);
+  clearZoomInlineSize();
+  const cx = ((slot.x + slot.w / 2) / 100) * BASE_W;
+  const cy = ((slot.y + slot.h / 2) / 100) * BASE_H;
+  const curH = BASE_H / zoomScale;
+  const curW = curH * getViewportAspect();
+  vb = clampViewBox({
+    x: cx - curW / 2,
+    y: cy - curH / 2,
+    w: curW,
+    h: curH,
+  });
+  applyViewBox();
+}
+
 function animateFocusOnSlot(slot) {
   cancelFocusAnim();
-  const targetScale = slot.w < 5 ? 2.6 : 2.0;
+  const targetScale = getFocusTargetScale(slot);
   const startScale = zoomScale;
   const startVb = { ...vb };
 
@@ -303,11 +358,11 @@ function animateFocusOnSlot(slot) {
   const startCx = startVb.x + startVb.w / 2;
   const startCy = startVb.y + startVb.h / 2;
 
-  const duration = 360;
+  const duration = 420;
   const startTime = performance.now();
 
   function step(now) {
-    const t = Math.min(1, (now - startTime) / duration);
+    const t = Math.max(0, Math.min(1, (now - startTime) / duration));
     const ease = 1 - Math.pow(1 - t, 3);
     zoomScale = startScale + (targetScale - startScale) * ease;
     const curCx = startCx + (cx - startCx) * ease;
@@ -366,9 +421,15 @@ function zoomAt(factor, clientX, clientY) {
 }
 
 function resyncViewBoxForResize() {
+  if (mapMode === "3d") {
+    clearZoomInlineSize();
+    viewer3d?.resize();
+    return;
+  }
+  if (focusAnimId) return;
   if (zoomScale <= 1.001) {
     clearZoomInlineSize();
-    vb = { x: 0, y: 0, w: BASE_W, h: BASE_H };
+    vb = getResetViewBox();
     applyViewBox();
     return;
   }
@@ -389,11 +450,15 @@ window.addEventListener("resize", () => {
 });
 
 mapViewport.addEventListener("wheel", (e) => {
+  if (mapMode === "3d") return;
+  if (e.target.closest(".map-mode-toggle, .map-3d-toolbar")) return;
   e.preventDefault();
   zoomAt(e.deltaY < 0 ? 1.2 : 1 / 1.2, e.clientX, e.clientY);
 }, { passive: false });
 
 mapViewport.addEventListener("pointerdown", (e) => {
+  if (mapMode === "3d") return;
+  if (e.target.closest(".map-mode-toggle, .map-3d-toolbar")) return;
   if (e.button !== 0) return;
   cancelFocusAnim();
   isDragging = true;
@@ -434,8 +499,9 @@ window.addEventListener("pointerup", () => {
 });
 
 mapViewport.addEventListener("dblclick", (e) => {
+  if (mapMode === "3d") return;
   if (zoomScale <= 1.001) return;
-  if (e.target.closest(".svg-room")) return;
+  if (e.target.closest(".svg-room, .map-mode-toggle, .map-3d-toolbar")) return;
   e.preventDefault();
   animateResetZoom();
 });
@@ -552,6 +618,19 @@ async function checkSession() {
   updateAuthUI();
 }
 
+function syncFloorTabsUI() {
+  const showAllBtn = mapMode === "3d" && viewer3dState.viewMode === "stack";
+  const isAllActive = showAllBtn && viewer3dState.stackShowAll;
+  if (btnAllFloorsTab) {
+    btnAllFloorsTab.hidden = !showAllBtn;
+    btnAllFloorsTab.classList.toggle("active", isAllActive);
+  }
+  for (const btn of floorTabs.querySelectorAll("button[data-floor]")) {
+    if (btn.dataset.floor === "__ALL__") continue;
+    btn.classList.toggle("active", !isAllActive && btn.dataset.floor === activeFloor);
+  }
+}
+
 function buildFloorTabs() {
   floorTabs.replaceChildren();
   for (const fm of floorMaps) {
@@ -559,14 +638,62 @@ function buildFloorTabs() {
     btn.type = "button";
     btn.dataset.floor = fm.floor;
     btn.textContent = fm.floor;
-    btn.classList.toggle("active", fm.floor === activeFloor);
     floorTabs.append(btn);
   }
+  btnAllFloorsTab = document.createElement("button");
+  btnAllFloorsTab.type = "button";
+  btnAllFloorsTab.dataset.floor = "__ALL__";
+  btnAllFloorsTab.className = "tab-all-floors";
+  btnAllFloorsTab.textContent = "全樓層";
+  btnAllFloorsTab.hidden = true;
+  floorTabs.append(btnAllFloorsTab);
+  syncFloorTabsUI();
+}
+
+function renderAllFloorsHeader() {
+  floorHeading.replaceChildren();
+  const code = document.createElement("span");
+  code.className = "floor-code-badge";
+  code.textContent = "全樓層";
+  floorHeading.append(code);
+
+  const main = document.createElement("span");
+  main.className = "floor-name-main";
+  main.textContent = "管理學院 B1–5F 3D 疊層";
+  floorHeading.append(main);
+
+  let total = 0;
+  let filled = 0;
+  for (const fm of floorMaps) {
+    total += fm.slots.length;
+    for (const slot of fm.slots) {
+      if (getRoomForSlot(slot)) filled++;
+    }
+  }
+  mapCount.textContent = `全棟共 ${floorMaps.length} 層、${total} 間固定空間｜有資料 ${filled} 間・無資料 ${total - filled} 間`;
 }
 
 function setActiveFloor(floor, rerender = true) {
   if (!floorMaps.some(f => f.floor === floor)) return;
+  const wasFocused = Boolean(selectedSlotCode);
   activeFloor = floor;
+  if (mapMode === "3d") {
+    viewer3dState.stackShowAll = false;
+    viewer3d?.selectFloor(floor, true, { recenter: rerender && wasFocused });
+    syncFloorTabsUI();
+    if (rerender) renderAll();
+    return;
+  }
+  if (rerender && wasFocused) {
+    cancelFocusAnim();
+    zoomScale = 1;
+    clearZoomInlineSize();
+    syncFloorTabsUI();
+    renderAll();
+    vb = getResetViewBox();
+    applyViewBox();
+    return;
+  }
   if (zoomScale > 1.001) {
     cancelFocusAnim();
     zoomScale = 1.2;
@@ -583,9 +710,7 @@ function setActiveFloor(floor, rerender = true) {
   } else {
     resetZoom();
   }
-  for (const btn of floorTabs.querySelectorAll("button")) {
-    btn.classList.toggle("active", btn.dataset.floor === floor);
-  }
+  syncFloorTabsUI();
   if (rerender) renderAll();
 }
 
@@ -820,6 +945,11 @@ function handleSlotClick(floor, slot) {
   }
   selectedSlotCode = slot.code;
   renderAll();
+  if (mapMode === "3d") {
+    viewer3d?.setSelectedSlot(slot.code, { focusCamera: true });
+  } else {
+    animateFocusOnSlot(slot);
+  }
 }
 
 function renderRoomList() {
@@ -859,10 +989,15 @@ function renderRoomList() {
     card.type = "button";
     card.className = "room-card" + (room ? "" : " empty-card") + (selectedSlotCode === slot.code ? " selected" : "");
     card.addEventListener("click", () => {
-      if (floor !== activeFloor) {
+      if (floor !== activeFloor && !(mapMode === "3d" && viewer3dState.viewMode === "stack" && viewer3dState.stackShowAll)) {
         setActiveFloor(floor, false);
         selectedSlotCode = slot.code;
         renderAll();
+        if (mapMode === "3d") {
+          viewer3d?.setSelectedSlot(slot.code, { focusCamera: true });
+        } else {
+          animateFocusOnSlot(slot);
+        }
         return;
       }
       handleSlotClick(floor, slot);
@@ -925,6 +1060,19 @@ function renderRoomList() {
   }
 }
 
+let lastRenderedMediaKey = "";
+
+function getMediaRenderKey(room) {
+  if (!room) return "empty";
+  const photos = Array.isArray(room.photo_urls) ? room.photo_urls.filter(Boolean) : [];
+  return JSON.stringify([
+    room.id ?? room.code,
+    mediaVersion,
+    room.panorama_url || "",
+    photos,
+  ]);
+}
+
 function destroyPanorama() {
   if (panoViewer) {
     try { panoViewer.destroy(); } catch {}
@@ -965,6 +1113,7 @@ function renderPhotoGallery(photos) {
 }
 
 function renderMedia(room) {
+  lastRenderedMediaKey = getMediaRenderKey(room);
   destroyPanorama();
   const photos = Array.isArray(room?.photo_urls) ? room.photo_urls.filter(Boolean) : [];
   const hasPhotos = photos.length > 0;
@@ -1031,12 +1180,12 @@ function renderMedia(room) {
   });
 }
 
-// <TODO> 待空間／物品預約借用模組確定網址後，於此回傳實際借用連結（例如 `/reservations?room_id=${room.id}&code=${encodeURIComponent(room.code)}`）
 function buildBorrowUrl(room) {
-  return "#";
+  return `/ui?room_id=${encodeURIComponent(room.id)}`;
 }
 
 let detailCloseTimer = 0;
+let resettingZoomOnClose = false;
 
 function finalizeDetailClosed() {
   if (detailCloseTimer) {
@@ -1047,6 +1196,7 @@ function finalizeDetailClosed() {
   if (workspace.classList.contains("detail-open")) return;
   detailDrawer.classList.add("is-settled-closed");
   destroyPanorama();
+  lastRenderedMediaKey = "";
   resyncViewBoxForResize();
 }
 
@@ -1093,7 +1243,7 @@ function setDetailDrawerVisible(open) {
     }
     workspace.classList.add("is-drawer-animating");
     workspace.classList.remove("detail-open");
-    if (zoomScale > 1.001) {
+    if (zoomScale > 1.001 && !resettingZoomOnClose) {
       // Re-enter zoomed focus layout immediately so mapViewport widens smoothly rightward with the grid
       syncZoomLayout(zoomScale, { animate: false });
     }
@@ -1102,9 +1252,20 @@ function setDetailDrawerVisible(open) {
   }
 }
 
-function closeDetailPanel() {
+function closeDetailPanel({ recenter3D = true } = {}) {
   selectedSlotCode = null;
+  if (mapMode === "3d") {
+    viewer3d?.setSelectedSlot(null, { recenterIfCleared: recenter3D });
+    renderAll();
+    return;
+  }
+  const shouldAnimateOut = zoomScale > 1.001;
+  resettingZoomOnClose = shouldAnimateOut;
   renderAll();
+  resettingZoomOnClose = false;
+  if (shouldAnimateOut) {
+    animateResetZoom({ syncLayout: false, duration: 360 });
+  }
 }
 
 function renderDetail() {
@@ -1135,7 +1296,9 @@ function renderDetail() {
       ? "此空間目前尚未建置資料，點擊下方按鈕即可新增此空間資料。"
       : "此空間目前尚未建置詳細資料。";
     detailEmptyAdmin.hidden = !isAdmin();
-    renderMedia(null);
+    if (lastRenderedMediaKey !== "empty") {
+      renderMedia(null);
+    }
     return;
   }
 
@@ -1167,19 +1330,37 @@ function renderDetail() {
   }
 
   $("#detail-description").textContent = room.description || "無特別備註。";
-  activePhotoIndex = 0;
-  renderMedia(room);
+  const mediaKey = getMediaRenderKey(room);
+  if (mediaKey !== lastRenderedMediaKey) {
+    mediaMode = "photo";
+    activePhotoIndex = 0;
+    renderMedia(room);
+  }
 }
 
 function renderAll() {
   renderFloorPlan();
+  if (mapMode === "3d" && viewer3dState.viewMode === "stack" && viewer3dState.stackShowAll) {
+    renderAllFloorsHeader();
+  }
+  if (viewer3d) {
+    viewer3d.refreshData();
+    viewer3d.setSelectedSlot(selectedSlotCode, { focusCamera: false, recenterIfCleared: false });
+  }
   renderRoomList();
   renderDetail();
 }
 
 floorTabs.addEventListener("click", (e) => {
   const btn = e.target.closest("button[data-floor]");
-  if (btn) setActiveFloor(btn.dataset.floor);
+  if (!btn) return;
+  if (btn.dataset.floor === "__ALL__") {
+    if (mapMode === "3d" && viewer3d) {
+      viewer3d.selectAllFloors(true, { recenter: Boolean(selectedSlotCode) });
+    }
+    return;
+  }
+  setActiveFloor(btn.dataset.floor);
 });
 
 // Wheel scrolling on the right-side vertical floor buttons (focus mode only, non-wrapping)
@@ -1194,9 +1375,21 @@ floorTabs.addEventListener("wheel", (e) => {
   if (now - lastFloorWheelAt < 160) return;
   lastFloorWheelAt = now;
 
+  const hasAllTop = mapMode === "3d" && viewer3dState.viewMode === "stack";
+  if (hasAllTop && viewer3dState.stackShowAll) {
+    if (e.deltaY > 0) {
+      setActiveFloor(floorMaps[floorMaps.length - 1].floor);
+    }
+    return;
+  }
+
   const idx = floorMaps.findIndex(f => f.floor === activeFloor);
   if (idx === -1) return;
-  // Visually 5F is top and B1 is bottom: wheel up -> higher floor (+1), wheel down -> lower floor (-1)
+  // Visually 5F is top (with 全樓層 above it in 3D stack mode) and B1 is bottom
+  if (e.deltaY < 0 && idx === floorMaps.length - 1 && hasAllTop) {
+    viewer3d?.selectAllFloors(true);
+    return;
+  }
   const nextIdx = e.deltaY < 0
     ? Math.min(floorMaps.length - 1, idx + 1)
     : Math.max(0, idx - 1);
@@ -1235,7 +1428,7 @@ btnPhotoNext.addEventListener("click", () => {
   renderPhotoGallery(photos);
 });
 window.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && selectedSlotCode && !roomDialog.open && !loginDialog.open) {
+  if (e.key === "Escape" && selectedSlotCode && !roomDialog.open && !loginDialog.open && !guideDialog?.open) {
     closeDetailPanel();
   }
 });
@@ -1775,6 +1968,19 @@ function selectSearchedRoom(floor, slot, room) {
   closeSearchDropdown();
   roomSearchInput.blur();
 
+  if (mapMode === "3d") {
+    if (!(viewer3dState.viewMode === "stack" && viewer3dState.stackShowAll) && floor !== activeFloor) {
+      setActiveFloor(floor, false);
+    }
+    selectedSlotCode = slot.code;
+    renderAll();
+    if (mapViewport.getBoundingClientRect().top < 64) {
+      mapViewport.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+    viewer3d?.setSelectedSlot(slot.code, { focusCamera: true });
+    return;
+  }
+
   if (floor !== activeFloor) {
     setActiveFloor(floor, false);
   }
@@ -1861,7 +2067,166 @@ function applyTheme(theme, persist = false) {
     btnThemeToggle.setAttribute("title", label);
     btnThemeToggle.setAttribute("aria-pressed", String(isDark));
   }
+  viewer3d?.setTheme(normalized);
 }
+
+// 2D / 3D Floor Map Mode Toggle (lazy-loads Three.js only when user enters 3D)
+function sync3DToolbarUI() {
+  if (btn3DSingle) btn3DSingle.classList.toggle("active", viewer3dState.viewMode === "single");
+  if (btn3DStack) btn3DStack.classList.toggle("active", viewer3dState.viewMode === "stack");
+  if (btn3DShadows) {
+    btn3DShadows.textContent = viewer3dState.shadowsEnabled ? "光影：開" : "光影：關";
+    btn3DShadows.classList.toggle("active", viewer3dState.shadowsEnabled);
+    btn3DShadows.setAttribute("aria-pressed", String(viewer3dState.shadowsEnabled));
+  }
+}
+
+async function ensure3DViewer() {
+  if (viewer3d) return viewer3d;
+  if (!floorMaps.length) return null;
+  const mod = await import("/spaces/spaces3d.js?v=8");
+  viewer3d = mod.createFloorMap3DViewer({
+    stageEl: map3DStage,
+    tooltipEl: map3DTooltip,
+    floorMaps,
+    initialFloor: activeFloor,
+    getRoomForSlot,
+    getTheme: getCurrentTheme,
+    onRoomClick(floor, slot) {
+      if (!(viewer3dState.viewMode === "stack" && viewer3dState.stackShowAll) && floor !== activeFloor) {
+        activeFloor = floor;
+      }
+      handleSlotClick(floor, slot);
+    },
+    onEmptyDblClick() {
+      if (selectedSlotCode) {
+        closeDetailPanel({ recenter3D: false });
+      }
+    },
+    onStateChange(next) {
+      viewer3dState = {
+        viewMode: next.viewMode,
+        stackShowAll: next.stackShowAll,
+        shadowsEnabled: next.shadowsEnabled,
+      };
+      if (next.activeFloor && !next.stackShowAll) {
+        activeFloor = next.activeFloor;
+      }
+      sync3DToolbarUI();
+      syncFloorTabsUI();
+      if (mapMode === "3d") {
+        if (next.viewMode === "stack" && next.stackShowAll) {
+          renderAllFloorsHeader();
+        } else {
+          const fm = getFloorMap(activeFloor);
+          if (fm) {
+            renderFloorHeading(fm);
+            let filled = 0;
+            for (const s of fm.slots) if (getRoomForSlot(s)) filled++;
+            mapCount.textContent = `${fm.floor} 共 ${fm.slots.length} 間固定空間｜有資料 ${filled} 間・無資料 ${fm.slots.length - filled} 間`;
+          }
+        }
+      }
+    },
+  });
+  return viewer3d;
+}
+
+async function setMapMode(nextMode) {
+  if (nextMode === mapMode || viewer3dLoading) return;
+  if (nextMode === "3d") {
+    viewer3dLoading = true;
+    btnToggle3D.disabled = true;
+    btnToggle3DLabel.textContent = "載入…";
+    try {
+      clearZoomInlineSize();
+      mapBody.classList.add("is-3d");
+      floorSvg.setAttribute("hidden", "");
+      map3DStage.hidden = false;
+      map3DToolbar.hidden = false;
+      if (zoomToolbar) zoomToolbar.hidden = true;
+
+      const v = await ensure3DViewer();
+      if (!v) throw new Error("樓層資料尚未載入");
+
+      mapMode = "3d";
+      btnToggle3D.setAttribute("aria-pressed", "true");
+      btnToggle3D.setAttribute("title", "切換回 2D 平面圖");
+      btnToggle3DLabel.textContent = "2D";
+      iconToggle3D?.setAttribute("hidden", "");
+      iconToggle2D?.removeAttribute("hidden");
+
+      const focused = selectedSlotCode ? findSlotByCode(selectedSlotCode) : null;
+      const keepFocus = Boolean(focused && focused.floor === activeFloor);
+      v.setTheme(getCurrentTheme());
+      v.refreshData();
+      v.enterFrom2D(activeFloor, {
+        focusSlotCode: keepFocus ? focused.slot.code : null,
+        selectedSlotCode: selectedSlotCode || null,
+      });
+      sync3DToolbarUI();
+      syncFloorTabsUI();
+    } catch (err) {
+      mapMode = "2d";
+      mapBody.classList.remove("is-3d");
+      floorSvg.removeAttribute("hidden");
+      map3DStage.hidden = true;
+      map3DToolbar.hidden = true;
+      if (zoomToolbar) zoomToolbar.hidden = false;
+      btnToggle3DLabel.textContent = "3D";
+      iconToggle3D?.removeAttribute("hidden");
+      iconToggle2D?.setAttribute("hidden", "");
+      window.alert("3D 平面圖載入失敗（請確認網路可連線至 CDN）：" + err.message);
+    } finally {
+      viewer3dLoading = false;
+      btnToggle3D.disabled = false;
+    }
+    return;
+  }
+
+  // Switch back to 2D
+  mapMode = "2d";
+  viewer3d?.setActive(false);
+  mapBody.classList.remove("is-3d");
+  map3DStage.hidden = true;
+  map3DToolbar.hidden = true;
+  floorSvg.removeAttribute("hidden");
+  if (zoomToolbar) zoomToolbar.hidden = false;
+
+  btnToggle3D.setAttribute("aria-pressed", "false");
+  btnToggle3D.setAttribute("title", "切換至 3D 立體平面圖");
+  btnToggle3DLabel.textContent = "3D";
+  iconToggle3D?.removeAttribute("hidden");
+  iconToggle2D?.setAttribute("hidden", "");
+
+  const wasStackAll = viewer3dState.viewMode === "stack" && viewer3dState.stackShowAll;
+  const focused = selectedSlotCode ? findSlotByCode(selectedSlotCode) : null;
+  const keepFocus = Boolean(focused && (focused.floor === activeFloor || wasStackAll));
+  if (keepFocus) {
+    activeFloor = focused.floor;
+  }
+  syncFloorTabsUI();
+  renderFloorPlan();
+  if (keepFocus) {
+    focusOnSlotImmediate(focused.slot);
+  } else {
+    zoomScale = 1;
+    resyncViewBoxForResize();
+  }
+}
+
+if (btnToggle3D) {
+  btnToggle3D.addEventListener("click", (e) => {
+    e.stopPropagation();
+    setMapMode(mapMode === "3d" ? "2d" : "3d");
+  });
+}
+if (btn3DSingle) btn3DSingle.addEventListener("click", () => viewer3d?.setViewMode("single"));
+if (btn3DStack) btn3DStack.addEventListener("click", () => viewer3d?.setViewMode("stack"));
+if (btn3DIso) btn3DIso.addEventListener("click", () => viewer3d?.setPresetView("iso"));
+if (btn3DTop) btn3DTop.addEventListener("click", () => viewer3d?.setPresetView("top"));
+if (btn3DFront) btn3DFront.addEventListener("click", () => viewer3d?.setPresetView("front"));
+if (btn3DShadows) btn3DShadows.addEventListener("click", () => viewer3d?.setShadowsEnabled(!viewer3dState.shadowsEnabled));
 
 if (btnThemeToggle) {
   btnThemeToggle.addEventListener("click", () => {
@@ -1880,9 +2245,98 @@ if (window.matchMedia) {
   });
 }
 
+// System usage guide onboarding modal
+const GUIDE_HIDE_KEY = "se1151_hide_guide";
+const guideDialog = $("#guide-dialog");
+const btnCloseGuide = $("#btn-close-guide");
+const btnOpenGuide = $("#btn-open-guide");
+const btnGuidePrev = $("#btn-guide-prev");
+const btnGuideNext = $("#btn-guide-next");
+const guideDontShow = $("#guide-dont-show");
+const guideStepCounter = $("#guide-step-counter");
+const guideSlides = Array.from(document.querySelectorAll("#guide-dialog .guide-slide"));
+const guideDots = Array.from(document.querySelectorAll("#guide-dots .guide-dot"));
+let guideSlideIndex = 0;
+
+function isGuideHidden() {
+  try {
+    return localStorage.getItem(GUIDE_HIDE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function setGuideHidden(hidden) {
+  try {
+    if (hidden) localStorage.setItem(GUIDE_HIDE_KEY, "1");
+    else localStorage.removeItem(GUIDE_HIDE_KEY);
+  } catch {}
+}
+
+function showGuideSlide(index) {
+  if (!guideSlides.length) return;
+  const clamped = Math.max(0, Math.min(guideSlides.length - 1, index));
+  guideSlideIndex = clamped;
+  guideSlides.forEach((slide, i) => {
+    const active = i === clamped;
+    slide.hidden = !active;
+    slide.classList.toggle("is-active", active);
+  });
+  guideDots.forEach((dot, i) => {
+    const active = i === clamped;
+    dot.classList.toggle("active", active);
+    dot.setAttribute("aria-selected", String(active));
+  });
+  if (btnGuidePrev) btnGuidePrev.disabled = clamped === 0;
+  if (btnGuideNext) btnGuideNext.disabled = clamped === guideSlides.length - 1;
+  if (guideStepCounter) guideStepCounter.textContent = `${clamped + 1} / ${guideSlides.length}`;
+}
+
+function openGuideDialog(startIndex = 0) {
+  if (!guideDialog || guideDialog.open) return;
+  if (guideDontShow) guideDontShow.checked = isGuideHidden();
+  showGuideSlide(startIndex);
+  guideDialog.showModal();
+}
+
+function closeGuideDialog() {
+  if (!guideDialog?.open) return;
+  if (guideDontShow) setGuideHidden(guideDontShow.checked);
+  guideSlides.forEach((slide) => slide.classList.remove("is-active"));
+  guideDialog.close();
+}
+
+if (btnCloseGuide) btnCloseGuide.addEventListener("click", closeGuideDialog);
+if (btnOpenGuide) btnOpenGuide.addEventListener("click", () => openGuideDialog(0));
+if (btnGuidePrev) btnGuidePrev.addEventListener("click", () => showGuideSlide(guideSlideIndex - 1));
+if (btnGuideNext) btnGuideNext.addEventListener("click", () => showGuideSlide(guideSlideIndex + 1));
+guideDots.forEach((dot) => {
+  dot.addEventListener("click", () => showGuideSlide(Number(dot.dataset.slide) || 0));
+});
+if (guideDontShow) {
+  guideDontShow.addEventListener("change", () => setGuideHidden(guideDontShow.checked));
+}
+if (guideDialog) {
+  guideDialog.addEventListener("click", (e) => {
+    if (e.target === guideDialog) closeGuideDialog();
+  });
+  guideDialog.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowLeft") {
+      e.preventDefault();
+      showGuideSlide(guideSlideIndex - 1);
+    } else if (e.key === "ArrowRight") {
+      e.preventDefault();
+      showGuideSlide(guideSlideIndex + 1);
+    }
+  });
+}
+
 // Init
 window.addEventListener("DOMContentLoaded", async () => {
   applyTheme(getCurrentTheme(), false);
   await checkSession();
   await loadData();
+  if (!isGuideHidden() && !loginDialog.open && !roomDialog.open) {
+    openGuideDialog(0);
+  }
 });
