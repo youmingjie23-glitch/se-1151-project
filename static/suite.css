@@ -128,15 +128,31 @@
 
 .suite-page-tools {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: .75rem;
   margin-bottom: 1rem;
 }
 
+.suite-page-tools .suite-page-title {
+  margin: 0 auto 0 0;
+}
+
 .se-suite .suite-page-tools .room-search {
-  flex: 1 1 auto;
-  max-width: 33rem;
+  flex: 0 1 29rem;
+  min-width: 0;
+  max-width: none;
   margin: 0;
+}
+
+@media (max-width: 700px) {
+  .suite-page-tools .suite-page-title {
+    flex-basis: 100%;
+  }
+
+  .se-suite .suite-page-tools .room-search {
+    flex: 1 1 0;
+  }
 }
 
 @media (max-width: 900px) {
