@@ -1,0 +1,224 @@
+const suiteAuth = (() => {
+  const tokenKey = "se1151_access_token";
+  const checking = Boolean(sessionStorage.getItem(tokenKey));
+  const header = document.querySelector("[data-suite-header]");
+  header.innerHTML = `
+    <div class="suite-header-inner">
+      <div class="suite-brand">暨大管院系統</div>
+      <nav class="suite-nav" aria-label="切換系統模組">
+        <a href="/spaces">空間查詢</a>
+        <a href="/ui">預約借用</a>
+        <a href="/calendar">課程排課</a>
+      </nav>
+      <div data-suite-auth></div>
+    </div>
+  `;
+  header.querySelector(`a[href="${header.dataset.suiteHeader}"]`).setAttribute("aria-current", "page");
+  const controls = document.querySelector("[data-suite-auth]");
+  controls.classList.add("suite-auth-actions");
+  controls.innerHTML = `
+    <span class="suite-account" hidden></span>
+    <span class="suite-session-pending" role="status"${checking ? "" : " hidden"}>正在確認登入狀態…</span>
+    <button class="suite-auth-button" type="button" data-open-suite-login${checking ? " hidden" : ""}>登入</button>
+    <button class="suite-auth-button" type="button" data-suite-logout hidden>登出</button>
+    <span class="suite-auth-error" role="status" hidden></span>
+  `;
+
+  const dialog = document.createElement("dialog");
+  dialog.className = "suite-login-dialog";
+  dialog.setAttribute("aria-labelledby", "suite-login-title");
+  dialog.innerHTML = `
+    <form>
+      <h2 id="suite-login-title">登入</h2>
+      <label>帳號<input name="username" required minlength="3" maxlength="50" autocomplete="username" autofocus></label>
+      <label>密碼<input name="password" type="password" required maxlength="128" autocomplete="current-password"></label>
+      <p class="suite-auth-error" role="alert" hidden></p>
+      <div class="suite-auth-actions">
+        <button type="button" class="suite-action" data-cancel>取消</button>
+        <button type="submit" class="suite-auth-button suite-auth-primary">登入</button>
+      </div>
+    </form>
+  `;
+  document.body.append(dialog);
+  const form = dialog.querySelector("form");
+  const formError = form.querySelector("[role=alert]");
+  const submit = form.querySelector("[type=submit]");
+  const account = controls.querySelector(".suite-account");
+  const logout = controls.querySelector("[data-suite-logout]");
+  const logoutError = controls.querySelector(".suite-auth-error");
+  const login = controls.querySelector("[data-open-suite-login]");
+  const pending = controls.querySelector(".suite-session-pending");
+
+  function render(user) {
+    const labels = {admin: "管理員", teacher: "教師", user: "一般使用者"};
+    account.textContent = user ? `${user.username}（${labels[user.role] ?? user.role}）` : "";
+    account.title = account.textContent;
+    account.hidden = !user;
+    pending.hidden = true;
+    if (guest) guest.hidden = Boolean(user);
+    login.hidden = Boolean(user);
+    logout.hidden = !user;
+  }
+
+  const guest = document.querySelector("[data-suite-guest]");
+  if (guest) {
+    guest.hidden = checking;
+    guest.classList.add("suite-guest-card");
+    guest.setAttribute("aria-labelledby", "suite-guest-title");
+    guest.innerHTML = `
+      <h2 id="suite-guest-title">登入系統</h2>
+      <p class="suite-guest-description"></p>
+      <p class="suite-auth-error" role="status" data-suite-session-status></p>
+      <div class="suite-auth-actions">
+        <button class="suite-auth-button suite-auth-primary" type="button" data-open-suite-login>登入</button>
+        <button class="suite-auth-button" type="button" aria-controls="suite-register-form" aria-expanded="false" data-register>註冊帳號</button>
+      </div>
+      <form id="suite-register-form" hidden>
+        <h3>註冊一般帳號</h3>
+        <p>帳號須經管理員審核通過後才能登入。</p>
+        <label>帳號<input name="username" required minlength="3" maxlength="50" autocomplete="username"></label>
+        <label>密碼<input name="password" type="password" required minlength="12" maxlength="128" autocomplete="new-password"></label>
+        <p class="suite-auth-error" role="alert" hidden></p>
+        <button class="suite-action suite-action--primary" type="submit">送出註冊</button>
+      </form>
+      <p class="suite-register-success" role="status" hidden></p>
+    `;
+    guest.querySelector(".suite-guest-description").textContent = guest.dataset.suiteGuest;
+    const toggle = guest.querySelector("[data-register]");
+    const register = guest.querySelector("form");
+    const registerError = register.querySelector("[role=alert]");
+    const success = guest.querySelector(".suite-register-success");
+    const registerSubmit = register.querySelector("[type=submit]");
+    toggle.addEventListener("click", () => {
+      register.hidden = !register.hidden;
+      toggle.setAttribute("aria-expanded", String(!register.hidden));
+      if (!register.hidden) register.elements.username.focus();
+    });
+    register.addEventListener("submit", async event => {
+      event.preventDefault();
+      registerSubmit.disabled = true;
+      registerError.hidden = true;
+      success.hidden = true;
+      try {
+        const response = await fetch("/auth/register", {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({
+            username: register.elements.username.value.trim(),
+            password: register.elements.password.value,
+          }),
+        });
+        const data = await response.json();
+        if (!response.ok) {
+          const detail = Array.isArray(data.detail) ? data.detail[0]?.msg : data.detail;
+          throw new Error(typeof detail === "string" ? detail : "註冊失敗，請確認輸入資料。");
+        }
+        register.reset();
+        register.hidden = true;
+        toggle.setAttribute("aria-expanded", "false");
+        toggle.focus();
+        success.textContent = "帳號已註冊，請等待管理員核准後登入。";
+        success.hidden = false;
+      } catch (error) {
+        registerError.textContent = error instanceof TypeError ? "無法連線，請再試一次。" : error.message;
+        registerError.hidden = false;
+      } finally {
+        registerSubmit.disabled = false;
+      }
+    });
+  }
+
+  for (const button of document.querySelectorAll("[data-open-suite-login]")) {
+    button.addEventListener("click", () => {
+      form.reset();
+      formError.hidden = true;
+      dialog.showModal();
+    });
+  }
+  dialog.querySelector("[data-cancel]").addEventListener("click", () => dialog.close());
+
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    submit.disabled = true;
+    formError.hidden = true;
+    try {
+      const response = await fetch("/auth/login", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({
+          username: form.elements.username.value.trim(),
+          password: form.elements.password.value,
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        throw new Error(typeof result.detail === "string" ? result.detail : "登入失敗，請確認帳號與密碼。");
+      }
+      sessionStorage.setItem(tokenKey, result.access_token);
+      location.reload();
+    } catch (error) {
+      formError.textContent = error instanceof TypeError ? "無法連線，請再試一次。" : error.message;
+      formError.hidden = false;
+    } finally {
+      submit.disabled = false;
+    }
+  });
+
+  logout.addEventListener("click", async () => {
+    logout.disabled = true;
+    logoutError.hidden = true;
+    try {
+      const token = sessionStorage.getItem(tokenKey);
+      if (token) {
+        const response = await fetch("/auth/logout", {
+          method: "POST",
+          headers: {Authorization: "Bearer " + token},
+        });
+        if (!response.ok && response.status !== 401) throw new Error();
+      }
+      sessionStorage.removeItem(tokenKey);
+      location.reload();
+    } catch {
+      logoutError.textContent = "登出失敗，請再試一次。";
+      logoutError.hidden = false;
+    } finally {
+      logout.disabled = false;
+    }
+  });
+
+  // A restored history entry may have rendered a different session.
+  window.addEventListener("pageshow", event => {
+    if (event.persisted) location.reload();
+  });
+
+  return {tokenKey, dialog, render};
+})();
+
+const suiteConfirmDelete = (() => {
+  const dialog = document.createElement("dialog");
+  dialog.className = "suite-confirm-dialog";
+  dialog.setAttribute("aria-labelledby", "suite-confirm-delete-title");
+  dialog.setAttribute("aria-describedby", "suite-confirm-delete-message");
+  dialog.innerHTML = `
+    <form method="dialog">
+      <h2 id="suite-confirm-delete-title">刪除確認</h2>
+      <p id="suite-confirm-delete-message" data-confirm-message></p>
+      <div class="suite-action-row">
+        <button class="suite-action" type="submit" value="cancel" autofocus>取消</button>
+        <button class="suite-action suite-action--confirm-delete" type="submit" value="delete">確認刪除</button>
+      </div>
+    </form>
+  `;
+  document.body.append(dialog);
+  const message = dialog.querySelector("[data-confirm-message]");
+  message.dataset.originalText = "";
+  return text => {
+    if (dialog.open) return Promise.resolve(false);
+    message.textContent = suiteI18n.text(text);
+    dialog.returnValue = "cancel";
+    return new Promise(resolve => {
+      dialog.addEventListener("close", () => resolve(dialog.returnValue === "delete"), {once: true});
+      dialog.showModal();
+    });
+  };
+})();

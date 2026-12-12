@@ -1,0 +1,549 @@
+:root {
+  --suite-bg: #f4f7f7;
+  --suite-surface: #fff;
+  --suite-ink: #172b35;
+  --suite-muted: #4b626d;
+  --suite-line: #d4e0e4;
+  --suite-primary: #17645b;
+  --suite-hover: #114e47;
+  --suite-soft: #e6f3f0;
+  --suite-focus: #24786c;
+  --suite-radius: .75rem;
+  --suite-gutter: clamp(1rem, 3vw, 2rem);
+}
+
+:root[data-theme="dark"] {
+  --suite-bg: var(--bg);
+  --suite-surface: var(--surface);
+  --suite-ink: var(--ink);
+  --suite-muted: var(--muted);
+  --suite-line: var(--border);
+  --suite-primary: var(--primary);
+  --suite-hover: var(--primary-hover);
+  --suite-soft: var(--primary-soft);
+  --suite-focus: var(--input-focus-outline);
+}
+
+.se-suite {
+  background: var(--suite-bg);
+  color: var(--suite-ink);
+  font-family: "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+}
+
+.suite-header {
+  display: block;
+  background: var(--suite-surface);
+  color: var(--suite-ink);
+  border-bottom: 1px solid var(--suite-line);
+  font: 400 1rem/1.5 "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+}
+
+.suite-header-inner {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .5rem 1rem;
+  max-width: 1440px;
+  min-height: 4rem;
+  margin-inline: auto;
+  padding: .5rem var(--suite-gutter);
+}
+
+.suite-brand {
+  font-size: 1.2rem;
+  font-weight: 750;
+  line-height: 1.25;
+}
+
+.suite-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .25rem;
+  min-width: 0;
+}
+
+.suite-header [data-suite-auth] {
+  display: flex;
+  flex-wrap: nowrap;
+  min-width: 0;
+  justify-content: flex-end;
+  position: relative;
+}
+
+.suite-header [data-suite-auth] > :is(button, select) {
+  flex: 0 0 auto;
+  width: auto;
+}
+
+.suite-header [hidden] {
+  display: none !important;
+}
+
+.se-suite .suite-header .suite-language {
+  width: fit-content;
+  min-height: 36px;
+  padding: .25rem .45rem;
+  font-size: .88rem;
+  font-family: inherit;
+  line-height: 1.25;
+  border: 1px solid var(--suite-line);
+}
+
+.suite-header .suite-account {
+  display: block;
+  min-width: 0;
+  max-width: 18rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.suite-session-pending {
+  color: var(--suite-muted);
+  font-size: .9rem;
+}
+
+.se-suite .suite-guest-card[hidden] {
+  display: none;
+}
+
+.suite-header .suite-auth-error {
+  position: absolute;
+  inset-block-start: 100%;
+  inset-inline-end: 0;
+  z-index: 2;
+  width: max-content;
+  max-width: min(18rem, 80vw);
+  padding: .5rem;
+  border-radius: .55rem;
+  background: var(--suite-surface);
+}
+
+.suite-page-title {
+  margin: 0 0 1rem;
+  font-size: clamp(1.5rem, 3vw, 2rem);
+  line-height: 1.25;
+  font-weight: 750;
+}
+
+.suite-page-tools {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  margin-bottom: 1rem;
+}
+
+.se-suite .suite-page-tools .room-search {
+  flex: 1 1 auto;
+  max-width: 33rem;
+  margin: 0;
+}
+
+@media (max-width: 900px) {
+  .suite-header-inner {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .suite-header .suite-nav {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+
+@media (max-width: 640px) {
+  .suite-header-inner {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .suite-header .suite-nav {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .suite-header [data-suite-auth] {
+    grid-row: 3;
+    justify-content: flex-start;
+  }
+
+  .suite-header .suite-account {
+    max-width: min(45vw, 18rem);
+  }
+}
+
+.suite-nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: .45rem .85rem;
+  border-radius: .55rem;
+  color: var(--suite-muted);
+  text-decoration: none;
+  font-size: .95rem;
+  font-weight: 650;
+}
+
+.suite-nav a:hover,
+.suite-nav a[aria-current="page"] {
+  color: var(--suite-primary);
+  background: var(--suite-soft);
+  text-decoration: none;
+}
+
+.se-suite :is(button, a, input, select, textarea):focus-visible {
+  outline: 2px solid var(--suite-focus);
+  outline-offset: 2px;
+}
+
+.se-suite :is(.container, main:not(.container)) {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: clamp(1rem, 2.5vw, 2rem) var(--suite-gutter);
+}
+
+.se-suite :is(.card, .day, .mine, .all-schedules, .conflicts, .detail-panel, #login) {
+  border: 1px solid var(--suite-line);
+  border-radius: var(--suite-radius);
+  background: var(--suite-surface);
+}
+
+.se-suite main h2 {
+  font-size: 1.125rem;
+  line-height: 1.4;
+  font-weight: 700;
+}
+
+.se-suite :is(.main-nav, .admin-subnav) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  margin-bottom: 1rem;
+}
+
+.se-suite :is(.nav-btn, .subtab-btn) {
+  min-height: 40px;
+  padding: .45rem .75rem;
+  border: 1px solid var(--suite-line);
+  border-radius: .55rem;
+  font: inherit;
+  background: var(--suite-surface);
+  color: var(--suite-ink);
+  cursor: pointer;
+}
+
+.se-suite .grid-two-col {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+
+.se-suite :is(.btn-primary, button.primary, .nav-btn.active, .subtab-btn.active, .tab-btn.active) {
+  background: var(--suite-primary);
+  border-color: var(--suite-primary);
+  color: var(--primary-contrast, white);
+}
+
+.se-suite :is(.btn-primary, button.primary):hover {
+  background: var(--suite-hover);
+  border-color: var(--suite-hover);
+}
+
+.se-suite :is(input:not([type="checkbox"], [type="radio"]), select, textarea) {
+  max-width: 100%;
+  min-width: 0;
+  border-color: var(--suite-line);
+  border-radius: .55rem;
+}
+
+.se-suite :is(.btn, .toolbar button, #logout, .auth-bar button) {
+  border-radius: .55rem;
+}
+
+.se-suite :is(.toast, #move-status:not(:empty), #login-status:not(:empty), #mine-status:not(:empty)) {
+  padding: .65rem .8rem;
+  border-radius: var(--suite-radius);
+}
+
+.se-suite :is(#move-status, #login-status):not(:empty) {
+  border: 1px solid var(--suite-line);
+  background: var(--suite-surface);
+}
+
+.se-suite :is(.weekly-grid, .calendar, .grid-two-col > .card, .grid-time) {
+  min-width: 0;
+}
+
+.se-suite :is(.course, .record-card) {
+  overflow-wrap: anywhere;
+}
+
+.se-suite .course[data-schedule-id] {
+  touch-action: none;
+}
+
+@media (max-width: 640px) {
+  .suite-nav {
+    gap: .125rem;
+  }
+
+  .suite-nav a {
+    padding-inline: .65rem;
+  }
+
+  .se-suite .calendar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .se-suite :is(.grid-time, .auth-grid) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .se-suite .weekly-grid {
+    max-width: 100%;
+    overscroll-behavior-inline: contain;
+  }
+}
+
+.suite-auth-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+}
+
+.suite-account {
+  padding: .35rem .65rem;
+  border-radius: 999px;
+  background: var(--suite-soft);
+  color: var(--suite-ink);
+  font-size: .9rem;
+  overflow-wrap: anywhere;
+}
+
+.se-suite .suite-language,
+.se-suite .suite-auth-button {
+  min-height: 44px;
+  padding: .45rem .85rem;
+  border: 1px solid var(--suite-line);
+  border-radius: .55rem;
+  background: var(--suite-surface);
+  color: var(--suite-primary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.se-suite .suite-auth-button:hover {
+  background: var(--suite-soft);
+}
+
+.se-suite .suite-auth-primary {
+  background: var(--suite-primary);
+  color: var(--primary-contrast, white);
+  border-color: var(--suite-primary);
+}
+
+.se-suite .suite-auth-primary:hover {
+  background: var(--suite-hover);
+}
+
+.se-suite .suite-auth-button:disabled {
+  opacity: .65;
+  cursor: wait;
+}
+
+.se-suite :is(.suite-login-dialog, .suite-confirm-dialog) {
+  width: min(26rem, 100%);
+  max-width: calc(100% - 2rem);
+  margin: auto;
+  padding: 1.25rem;
+  border: 1px solid var(--suite-line);
+  border-radius: var(--suite-radius);
+  background: var(--suite-surface);
+  color: var(--suite-ink);
+}
+
+:is(.suite-login-dialog, .suite-confirm-dialog)::backdrop {
+  background: rgba(17, 36, 45, .48);
+}
+
+.se-suite .suite-action {
+  --action-text: #34454e;
+  --action-border: #adb9bf;
+  --action-bg: #f0f3f5;
+  --action-hover: #e3e9ed;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: .5rem .85rem;
+  border: 1px solid var(--action-border);
+  border-radius: .55rem;
+  background: var(--action-bg);
+  color: var(--action-text);
+  font-family: inherit;
+  font-size: .95rem;
+  font-weight: 600;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.se-suite .suite-action:hover {
+  background: var(--action-hover);
+  color: var(--action-text);
+  border-color: var(--action-border);
+}
+
+.se-suite .suite-action:disabled {
+  opacity: .6;
+  cursor: not-allowed;
+}
+
+.se-suite .suite-action[hidden] {
+  display: none;
+}
+
+.se-suite .suite-action--edit {
+  --action-text: #204c85;
+  --action-border: #5782bb;
+  --action-bg: var(--suite-surface);
+  --action-hover: #e8f1fc;
+}
+
+.se-suite .suite-action--delete {
+  --action-text: #902b30;
+  --action-border: #bc5960;
+  --action-bg: #fff0f0;
+  --action-hover: #fce0e1;
+}
+
+.se-suite .suite-action--primary {
+  --action-text: var(--primary-contrast, #fff);
+  --action-border: var(--suite-primary);
+  --action-bg: var(--suite-primary);
+  --action-hover: var(--suite-hover);
+}
+
+.se-suite .suite-action--confirm-delete {
+  --action-text: #fff;
+  --action-border: #a6282e;
+  --action-bg: #a6282e;
+  --action-hover: #871d23;
+}
+
+:root[data-theme="dark"] .suite-action--edit {
+  --action-text: #acd0ff;
+  --action-border: #82b0eb;
+  --action-hover: #20364f;
+}
+
+.suite-action-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+}
+
+.se-suite summary.suite-action {
+  display: list-item;
+  width: fit-content;
+  align-content: center;
+}
+
+.se-suite .suite-confirm-dialog h2 {
+  margin: 0 0 .5rem;
+  font-size: 1.2rem;
+}
+
+.suite-confirm-dialog [data-confirm-message] {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.suite-confirm-dialog .suite-action-row {
+  justify-content: flex-end;
+}
+
+.se-suite :is(.suite-login-dialog, .suite-confirm-dialog, .suite-guest-card) form {
+  max-width: none;
+  padding: 0;
+  background: transparent;
+}
+
+.se-suite .suite-login-dialog h2 {
+  margin: 0 0 1rem;
+  font-size: 1.2rem;
+}
+
+.se-suite :is(.suite-login-dialog, .suite-guest-card) label {
+  display: grid;
+  gap: .35rem;
+  margin: 0 0 .85rem;
+}
+
+.se-suite :is(.suite-login-dialog, .suite-guest-card) input {
+  width: 100%;
+  padding: .55rem .75rem;
+  font: inherit;
+  border: 1px solid var(--suite-line);
+  color: var(--suite-ink);
+  background: var(--suite-surface);
+}
+
+.suite-login-dialog .suite-auth-actions {
+  justify-content: flex-end;
+}
+
+.suite-auth-error {
+  color: var(--danger, #a13a2a);
+}
+
+.se-suite .suite-guest-card {
+  box-sizing: border-box;
+  width: min(100%, 27rem);
+  margin: clamp(1.5rem, 5vh, 3.5rem) auto 0;
+  padding: clamp(1.25rem, 5vw, 2rem);
+  border: 1px solid var(--suite-line);
+  border-radius: var(--suite-radius);
+  background: var(--suite-surface);
+  color: var(--suite-ink);
+  box-shadow: 0 8px 28px rgba(23, 43, 53, .08);
+}
+
+.se-suite .suite-guest-card [hidden],
+.se-suite .suite-guest-card [data-suite-session-status]:empty {
+  display: none;
+}
+
+.se-suite .suite-guest-card h2 {
+  margin: 0;
+  font-size: 1.35rem;
+  line-height: 1.35;
+}
+
+.suite-guest-description {
+  margin: .5rem 0 1.25rem;
+  color: var(--suite-muted);
+}
+
+.suite-guest-card > .suite-auth-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.suite-guest-card form {
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--suite-line);
+}
+
+.suite-guest-card h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.suite-register-success {
+  margin-bottom: 0;
+  color: var(--suite-primary);
+}
