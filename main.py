@@ -37,6 +37,11 @@ def spaces_js():
     return FileResponse(Path(__file__).parent / "spaces" / "spaces.js", media_type="application/javascript")
 
 
+@app.get("/spaces/spaces3d.js", response_class=FileResponse, include_in_schema=False)
+def spaces_3d_js():
+    return FileResponse(Path(__file__).parent / "spaces" / "spaces3d.js", media_type="application/javascript")
+
+
 @app.get("/calendar", response_class=FileResponse, include_in_schema=False)
 def calendar():
     return FileResponse(Path(__file__).with_name("calendar.html"), media_type="text/html")

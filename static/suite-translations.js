@@ -502,6 +502,64 @@ AACSB國際認證辦公室|AACSB Accreditation Office
 事由：|Purpose:
 審核意見：|Review note:
 語言|Language
+切換至 3D 立體平面圖|Switch to 3D floor plan
+切換回 2D 平面圖|Switch to 2D floor plan
+3D 檢視控制|3D view controls
+無法載入 3D 平面圖，請確認網路連線。|Could not load the 3D floor plan. Check your network connection.
+檢視模式|View mode
+單層 3D|Single-floor 3D
+全棟 B1–5F 疊層|Stack all floors (B1–5F)
+視角切換|Camera views
+等角 3D|Isometric 3D
+俯視 2D|Top view
+正面|Front
+關閉即時陰影以提升效能|Disable real-time shadows to improve performance
+光影：開|Shadows: on
+光影：關|Shadows: off
+管理學院 B1–5F 3D 疊層|School of Management B1–5F 3D stack
+載入…|Loading…
+樓層資料尚未載入|Floor plans have not loaded yet
+全樓層|All floors
+單層|Single floor
+全棟 B1–5F|All floors B1–5F
+使用導覽|User guide
+關閉|Close
+關閉使用導覽|Close user guide
+平面圖瀏覽與切樓層|Explore the map and switch floors
+滾輪縮放|Scroll to zoom
+拖曳平移|Drag to pan
+雙擊空白回 100%|Double-click empty space to reset zoom
+右側頁籤滾輪切層|Scroll over floor tabs to switch floors
+268 會議室|268
+268 會議室 ↗|268 ↗
+照片|Photos
+教室聚焦、詳情與借用|Focus a room, view details and reserve
+點擊自動聚焦|Click to focus
+照片／360° 切換|Switch between photos and the 360° panorama
+點「借用」前往預約|Choose Reserve to open reservations
+再點一次或 ✕ 關閉|Click again or use ✕ to close
+2D／3D 立體視角切換|Switch between 2D and 3D views
+左上角切換 2D／3D|Use the 2D/3D toggle
+聚焦同步保留|Room selection carries across views
+雙擊空白回俯視 2D|Double-click empty space to return to the 2D top view
+全棟疊層與樓層拉開|Stack and separate floors
+全樓層檢視|View all floors
+點選自動拉開上下層|Select to separate the surrounding floors
+空間查詢 ⌄|Space directory ⌄
+空間查詢 ✓|Space directory ✓
+快速搜尋與系統功能|Quick search and system controls
+編號／名稱即時搜尋|Search by room number or name
+左上切換系統模組|Switch modules in the shared navigation
+右上淺／深色模式|Toggle light or dark mode in the search toolbar
+上一個介紹|Previous guide page
+介紹分頁|Guide pages
+第 1 頁：平面圖瀏覽與切樓層|Page 1: Explore the map and switch floors
+第 2 頁：教室聚焦、詳情與借用|Page 2: Room details and reservations
+第 3 頁：2D／3D 立體視角切換|Page 3: Switch between 2D and 3D
+第 4 頁：全棟疊層與樓層拉開|Page 4: Stack and separate floors
+第 5 頁：快速搜尋與系統功能|Page 5: Quick search and system controls
+下一個介紹|Next guide page
+不再顯示此資訊|Do not show again
 刪除確認|Confirm deletion
 確認刪除|Delete permanently
 暨大管院系統|NCNU Management

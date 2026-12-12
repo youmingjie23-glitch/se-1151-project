@@ -5,7 +5,7 @@
   const originalText = new WeakMap();
   const originalAttributes = new WeakMap();
   const localizedNodes = new WeakMap();
-  const localDemo = location.hostname === "127.0.0.1" && location.port === "8767";
+  const localDemo = location.hostname === "127.0.0.1" && ["8767", "8768"].includes(location.port);
   const patterns = [
     [/^(我的預約（已核准）|已核准借用)｜(已歸還|使用中)$/, (_, status, pickup) =>
       `${translate(status, "en")} · ${translate(pickup, "en")}`],
