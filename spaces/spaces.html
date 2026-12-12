@@ -18,29 +18,18 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pannellum@2.5.6/build/pannellum.css">
   <script defer src="https://cdn.jsdelivr.net/npm/pannellum@2.5.6/build/pannellum.js"></script>
   <link rel="stylesheet" href="/spaces/spaces.css?v=12">
-  <script defer src="/spaces/spaces.js?v=5"></script>
+  <script defer src="/static/suite-auth.js"></script>
+  <script defer src="/static/suite-translations.js"></script>
+  <script defer src="/static/suite-i18n.js"></script>
+  <script defer src="/spaces/spaces.js?v=6"></script>
+  <link rel="stylesheet" href="/static/suite.css">
 </head>
-<body>
-  <header class="topbar">
-    <div class="topbar-inner">
-      <div id="module-switcher" class="module-switcher">
-        <button id="btn-module-menu" class="module-trigger" type="button" aria-haspopup="menu" aria-expanded="false">
-          <h1>管院空間查詢系統</h1>
-          <svg class="module-chevron" width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-            <path d="M5.5 7.5L10 12L14.5 7.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-          </svg>
-        </button>
-        <nav id="module-menu" class="module-menu" role="menu" aria-label="切換系統模組">
-          <a href="/spaces" role="menuitem" class="active">
-            <span>管院空間查詢系統</span>
-            <span class="menu-check" aria-hidden="true">✓</span>
-          </a>
-          <a href="/calendar" role="menuitem">
-            <span>課程排課週日曆</span>
-          </a>
-          <!-- <TODO> 待空間／物品預約借用模組完成後，於此新增對應選項 -->
-        </nav>
-      </div>
+<body class="se-suite">
+  <header class="suite-header" data-suite-header="/spaces"></header>
+
+  <main>
+    <h1 class="suite-page-title">管院空間查詢</h1>
+    <div class="suite-page-tools">
       <div id="room-search" class="room-search" role="search">
         <div class="search-input-wrap">
           <svg class="search-icon" width="16" height="16" viewBox="0 0 20 20" fill="none" aria-hidden="true">
@@ -60,8 +49,7 @@
         </div>
         <div id="room-search-results" class="search-dropdown" role="listbox" hidden></div>
       </div>
-      <div class="auth-bar">
-        <button id="btn-theme-toggle" class="theme-toggle" type="button" aria-label="切換深色模式" title="切換深色模式" aria-pressed="false">
+      <button id="btn-theme-toggle" class="theme-toggle" type="button" aria-label="切換深色模式" title="切換深色模式" aria-pressed="false">
           <svg class="icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="12" cy="12" r="4.5"/>
             <path d="M12 2.5v2.2M12 19.3v2.2M4.93 4.93l1.56 1.56M17.51 17.51l1.56 1.56M2.5 12h2.2M19.3 12h2.2M4.93 19.07l1.56-1.56M17.51 6.49l1.56-1.56"/>
@@ -70,14 +58,7 @@
             <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/>
           </svg>
         </button>
-        <span id="user-pill" class="user-pill" hidden></span>
-        <button id="btn-open-login" type="button">管理員登入</button>
-        <button id="btn-logout" type="button" hidden>登出</button>
-      </div>
     </div>
-  </header>
-
-  <main>
     <div id="workspace" class="workspace">
       <section class="panel" aria-label="管院向量樓層平面圖與空間清單">
         <div class="panel-header" style="margin-bottom: 0.65rem;">
@@ -127,9 +108,9 @@
           <div class="detail-header-actions">
             <!-- <TODO> 待空間／物品預約借用模組完成後，替換借用連結網址 -->
             <a id="btn-borrow-room" class="btn-link" href="#" hidden>借用</a>
-            <div id="detail-admin-actions" class="admin-actions" hidden>
-              <button id="btn-edit-room" class="small" type="button">修改</button>
-              <button id="btn-delete-room" class="small danger" type="button">清空</button>
+            <div id="detail-admin-actions" class="admin-actions suite-action-row" hidden>
+              <button id="btn-edit-room" class="suite-action suite-action--edit" type="button">修改</button>
+              <button id="btn-delete-room" class="suite-action suite-action--delete" type="button">清空</button>
             </div>
             <button id="btn-close-detail" class="small icon-close" type="button" title="關閉詳細資訊" aria-label="關閉詳細資訊">✕</button>
           </div>
@@ -169,7 +150,7 @@
           </div>
           <p id="detail-empty-text">此空間目前尚未建置詳細資料。</p>
           <div id="detail-empty-admin" hidden>
-            <button id="btn-create-selected-slot" class="primary" type="button">＋ 新增此空間資料</button>
+            <button id="btn-create-selected-slot" class="suite-action suite-action--primary" type="button">＋ 新增此空間資料</button>
           </div>
         </div>
 
@@ -225,26 +206,6 @@
   </footer>
 
   <!-- Admin Login Modal -->
-  <dialog id="login-dialog">
-    <form id="login-form" method="dialog">
-      <h2>管理員登入</h2>
-      <div class="form-grid">
-        <label class="field full">帳號
-          <input name="username" autocomplete="username" required>
-        </label>
-        <label class="field full">密碼
-          <input name="password" type="password" autocomplete="current-password" required>
-        </label>
-      </div>
-      <p id="login-status" class="status-text"></p>
-      <div class="modal-footer">
-        <button id="btn-cancel-login" type="button">取消</button>
-        <button class="primary" type="submit">登入</button>
-      </div>
-    </form>
-  </dialog>
-
-  <!-- Admin Room Create / Edit Modal (NO X/Y coordinate inputs) -->
   <dialog id="room-dialog">
     <form id="room-form">
       <h2 id="room-form-title">新增教室資料</h2>
@@ -301,9 +262,9 @@
         </div>
       </div>
       <p id="room-form-status" class="status-text"></p>
-      <div class="modal-footer">
-        <button id="btn-cancel-room" type="button">取消</button>
-        <button id="btn-save-room" class="primary" type="submit">儲存</button>
+      <div class="modal-footer suite-action-row">
+        <button id="btn-cancel-room" class="suite-action" type="button">取消</button>
+        <button id="btn-save-room" class="suite-action suite-action--primary" type="submit">儲存</button>
       </div>
     </form>
   </dialog>

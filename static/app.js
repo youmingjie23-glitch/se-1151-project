@@ -1,5 +1,5 @@
 (() => {
-  const TOKEN_KEY = "se1151_access_token";
+  const TOKEN_KEY = suiteAuth.tokenKey;
   const WEEKDAY_NAMES = ["週一", "週二", "週三", "週四", "週五", "週六", "週日"];
   const STATUS_LABELS = {
     pending: "待審核",
@@ -19,14 +19,6 @@
     toast: document.getElementById("toast-banner"),
     authSection: document.getElementById("auth-section"),
     appSection: document.getElementById("app-section"),
-    userControls: document.getElementById("user-controls"),
-    currentUsername: document.getElementById("current-username"),
-    currentRoleBadge: document.getElementById("current-role-badge"),
-    logoutBtn: document.getElementById("logout-btn"),
-    showLoginTab: document.getElementById("show-login-tab"),
-    showRegisterTab: document.getElementById("show-register-tab"),
-    loginForm: document.getElementById("login-form"),
-    registerForm: document.getElementById("register-form"),
     adminNavBtn: document.getElementById("admin-nav-btn"),
     weeklyRoomSelect: document.getElementById("weekly-room-select"),
     formRoomSelect: document.getElementById("form-room-select"),
@@ -156,21 +148,17 @@
   }
 
   function renderAuthState() {
+    suiteAuth.render(state.user);
     if (!state.user) {
       el.authSection.classList.remove("hidden");
       el.appSection.classList.add("hidden");
-      el.userControls.classList.add("hidden");
       return;
     }
 
     el.authSection.classList.add("hidden");
     el.appSection.classList.remove("hidden");
-    el.userControls.classList.remove("hidden");
-    el.currentUsername.textContent = state.user.username;
 
     const isAdmin = state.user.role === "admin";
-    el.currentRoleBadge.textContent = isAdmin ? "管理員" : "一般使用者";
-    el.currentRoleBadge.classList.toggle("admin", isAdmin);
     el.adminNavBtn.classList.toggle("hidden", !isAdmin);
 
     if (!isAdmin && !document.getElementById("panel-admin").classList.contains("hidden")) {
@@ -245,7 +233,7 @@
         const opt = document.createElement("option");
         opt.value = String(room.id);
         const capText = room.capacity ? ` (${room.capacity}人)` : "";
-        opt.textContent = `${room.code} - ${room.name}${capText}`;
+        suiteI18n.localized(opt, language => `${suiteI18n.name("room", room, language)}${language === "en" && room.capacity ? ` (${room.capacity} people)` : capText}`);
         selectEl.appendChild(opt);
       });
     });
@@ -258,21 +246,21 @@
     state.rooms.forEach((room) => {
       const opt = document.createElement("option");
       opt.value = String(room.id);
-      opt.textContent = `${room.code} - ${room.name}`;
+      suiteI18n.localized(opt, language => suiteI18n.name("room", room, language));
       el.adminAllRoomFilter.appendChild(opt);
     });
   }
 
   function renderAvailableItemsHint() {
     if (state.items.length === 0) {
+      suiteI18n.clearLocalized(el.availableItemsHint);
       el.availableItemsHint.textContent = "目前尚無開放借用的物品（可先匯入 reservations_seed.sql 或由管理員建立）。";
       el.addItemRowBtn.disabled = true;
       return;
     }
     el.addItemRowBtn.disabled = false;
-    el.availableItemsHint.textContent =
-      "可借用物品庫存：" +
-      state.items.map((it) => `${it.name}（共 ${it.total_quantity}）`).join("、");
+    suiteI18n.localized(el.availableItemsHint, language => suiteI18n.text("可借用物品庫存：") +
+      state.items.map(it => `${suiteI18n.name("item", it, language)} × ${it.total_quantity}`).join(language === "en" ? ", " : "、"));
   }
 
   function addItemRow() {
@@ -286,7 +274,7 @@
     state.items.forEach((it) => {
       const opt = document.createElement("option");
       opt.value = String(it.id);
-      opt.textContent = `${it.name}（庫存 ${it.total_quantity}）`;
+      suiteI18n.localized(opt, language => `${suiteI18n.name("item", it, language)} (${suiteI18n.text("庫存")} ${it.total_quantity})`);
       select.appendChild(opt);
     });
 
@@ -299,7 +287,7 @@
 
     const removeBtn = document.createElement("button");
     removeBtn.type = "button";
-    removeBtn.className = "btn btn-small btn-outline";
+    removeBtn.className = "suite-action suite-action--delete";
     removeBtn.textContent = "移除";
     removeBtn.addEventListener("click", () => row.remove());
 
@@ -406,7 +394,8 @@
 
     const title = document.createElement("div");
     title.className = "record-title";
-    title.textContent = `#${rec.id}｜${rec.room_code} ${rec.room_name}｜${rec.reservation_date} ${formatTimeShort(rec.start_time)}–${formatTimeShort(rec.end_time)}`;
+    const room = {id: rec.room_id, code: rec.room_code, name: rec.room_name, official_name_en: rec.room_official_name_en, name_zh_hant: rec.room_name_zh_hant};
+    suiteI18n.localized(title, language => `#${rec.id}｜${suiteI18n.name("room", room, language)}｜${rec.reservation_date} ${formatTimeShort(rec.start_time)}–${formatTimeShort(rec.end_time)}`);
 
     const badges = document.createElement("div");
     badges.className = "badges-row";
@@ -424,16 +413,18 @@
 
     const meta = document.createElement("div");
     meta.className = "record-meta";
+    const note = (label, field, fallback) => suiteI18n.localized(document.createElement("div"), language =>
+      `${suiteI18n.text(label)} ${suiteI18n.demoNote(rec.id, field, rec[field], language) || suiteI18n.text(fallback)}`);
     const metaFields = [
       `申請人：${rec.username}`,
-      `事由：${rec.purpose || "（未填寫）"}`,
+      note("事由：", "purpose", "（未填寫）"),
       `申請時間：${formatDateTime(rec.created_at)}`,
       `審核紀錄：${
         rec.reviewed_at
           ? `${rec.reviewed_by_username || rec.reviewed_by}（${formatDateTime(rec.reviewed_at)}）`
           : "尚未審核"
       }`,
-      `審核意見：${rec.review_comment || "—"}`,
+      note("審核意見：", "review_comment", "—"),
       `領用紀錄：${
         rec.checked_out_at
           ? `${rec.checked_out_by_username || rec.checked_out_by}（${formatDateTime(rec.checked_out_at)}）`
@@ -446,6 +437,10 @@
       }`,
     ];
     metaFields.forEach((txt) => {
+      if (txt instanceof Node) {
+        meta.appendChild(txt);
+        return;
+      }
       const div = document.createElement("div");
       div.textContent = txt;
       meta.appendChild(div);
@@ -454,15 +449,14 @@
 
     const itemsBox = document.createElement("div");
     itemsBox.className = "record-items";
-    itemsBox.textContent =
-      rec.items && rec.items.length > 0
-        ? "借用物品：" + rec.items.map((it) => `${it.item_name} × ${it.quantity}`).join("、")
-        : "借用物品：無（僅借用空間）";
+    suiteI18n.localized(itemsBox, language => rec.items?.length
+      ? suiteI18n.text("借用物品：") + rec.items.map(it => `${suiteI18n.name("item", {id: it.item_id, name: it.item_name, name_en: it.item_name_en, name_zh_hant: it.item_name_zh_hant}, language)} × ${it.quantity}`).join(language === "en" ? ", " : "、")
+      : suiteI18n.text("借用物品：無（僅借用空間）"));
     card.appendChild(itemsBox);
 
     if (mode === "review") {
       const actions = document.createElement("div");
-      actions.className = "admin-actions";
+      actions.className = "admin-actions suite-action-row";
 
       const commentInput = document.createElement("input");
       commentInput.type = "text";
@@ -471,7 +465,7 @@
 
       const approveBtn = document.createElement("button");
       approveBtn.type = "button";
-      approveBtn.className = "btn btn-success";
+      approveBtn.className = "suite-action suite-action--primary";
       approveBtn.textContent = "審核通過";
       approveBtn.addEventListener("click", () =>
         handleReview(rec.id, "approved", commentInput.value)
@@ -479,7 +473,7 @@
 
       const rejectBtn = document.createElement("button");
       rejectBtn.type = "button";
-      rejectBtn.className = "btn btn-danger";
+      rejectBtn.className = "suite-action suite-action--delete";
       rejectBtn.textContent = "退件";
       rejectBtn.addEventListener("click", () =>
         handleReview(rec.id, "rejected", commentInput.value)
@@ -489,20 +483,20 @@
       card.appendChild(actions);
     } else if (mode === "checkout") {
       const actions = document.createElement("div");
-      actions.className = "admin-actions";
+      actions.className = "admin-actions suite-action-row";
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.className = "btn btn-primary";
+      btn.className = "suite-action suite-action--primary";
       btn.textContent = "登記領用（鑰匙與物品已借出）";
       btn.addEventListener("click", () => handleCheckout(rec.id));
       actions.appendChild(btn);
       card.appendChild(actions);
     } else if (mode === "return") {
       const actions = document.createElement("div");
-      actions.className = "admin-actions";
+      actions.className = "admin-actions suite-action-row";
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.className = "btn btn-success";
+      btn.className = "suite-action suite-action--primary";
       btn.textContent = "登記歸還（鑰匙與物品已歸還）";
       btn.addEventListener("click", () => handleReturn(rec.id));
       actions.appendChild(btn);
@@ -599,72 +593,6 @@
   }
 
   // Event bindings
-  el.showLoginTab.addEventListener("click", () => {
-    el.showLoginTab.classList.add("active");
-    el.showRegisterTab.classList.remove("active");
-    el.loginForm.classList.remove("hidden");
-    el.registerForm.classList.add("hidden");
-  });
-
-  el.showRegisterTab.addEventListener("click", () => {
-    el.showRegisterTab.classList.add("active");
-    el.showLoginTab.classList.remove("active");
-    el.registerForm.classList.remove("hidden");
-    el.loginForm.classList.add("hidden");
-  });
-
-  el.loginForm.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    clearToast();
-    const username = document.getElementById("login-username").value.trim();
-    const password = document.getElementById("login-password").value;
-    try {
-      const tokenRes = await api("/auth/login", {
-        method: "POST",
-        body: JSON.stringify({ username, password }),
-      });
-      setToken(tokenRes.access_token);
-      state.user = await api("/auth/me");
-      el.loginForm.reset();
-      renderAuthState();
-      await loadInitialData();
-      showToast(`歡迎回來，${state.user.username}`, "success");
-    } catch (err) {
-      showToast(err.message, "error");
-    }
-  });
-
-  el.registerForm.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    clearToast();
-    const username = document.getElementById("register-username").value.trim();
-    const password = document.getElementById("register-password").value;
-    try {
-      const created = await api("/auth/register", {
-        method: "POST",
-        body: JSON.stringify({ username, password }),
-      });
-      el.registerForm.reset();
-      el.showLoginTab.click();
-      showToast(`帳號 ${created.username} 已註冊（狀態：待審核），請等待管理員核准後登入。`, "success");
-    } catch (err) {
-      showToast(err.message, "error");
-    }
-  });
-
-  el.logoutBtn.addEventListener("click", async () => {
-    clearToast();
-    try {
-      await api("/auth/logout", { method: "POST" });
-    } catch {
-      // Ignore network errors during logout cleanup
-    }
-    setToken("");
-    state.user = null;
-    renderAuthState();
-    showToast("已成功登出", "info");
-  });
-
   document.querySelectorAll(".nav-btn").forEach((btn) => {
     btn.addEventListener("click", () => switchMainPanel(btn.dataset.panel));
   });
@@ -772,10 +700,9 @@
       state.user = await api("/auth/me");
       renderAuthState();
       await loadInitialData();
-    } catch {
-      setToken("");
-      state.user = null;
+    } catch (error) {
       renderAuthState();
+      showToast(error.message, "error");
     }
   }
 

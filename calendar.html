@@ -38,38 +38,30 @@
     .course .conflict-badge { color: #8b3228; font-weight: 700; }
     .conflicts, .all-schedules { margin-top: 1.25rem; padding: 1rem; background: white; border: 1px solid #d9e2e6; border-radius: .7rem; }
     .conflicts li + li, .all-schedules li + li { margin-top: .45rem; }
-    .all-schedules li button { margin: .3rem .5rem 0 0; }
     .mine { margin: 1.25rem 0; padding: 1rem; background: white; border: 1px solid #d9e2e6; border-radius: .7rem; }
     .mine form { padding: 0; }
     .mine li + li { margin-top: .75rem; }
-    .mine li button { margin: .3rem .5rem 0 0; }
+    :is(.mine, .all-schedules) li .suite-action-row { margin-top: .4rem; }
     select { font: inherit; padding: .55rem .8rem; }
     @media (max-width: 900px) {
       .calendar { grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); }
       .day { min-height: 7rem; }
     }
   </style>
+  <link rel="stylesheet" href="/static/suite.css">
 </head>
-<body>
+<body class="se-suite">
+<header class="suite-header" data-suite-header="/calendar"></header>
 <main>
-  <header>
-    <h1>課程週日曆</h1>
-    <button id="logout" type="button" hidden>登出</button>
-  </header>
-  <form id="login">
-    <h2>登入</h2>
-    <label>帳號<input name="username" autocomplete="username" required></label>
-    <label>密碼<input name="password" type="password" autocomplete="current-password" required></label>
-    <button class="primary">登入</button>
-    <p id="login-status" role="status"></p>
-  </form>
+    <h1 class="suite-page-title">課程排課週曆</h1>
+  <section id="login-required" data-suite-guest="登入後即可查看與管理課程排課。"></section>
   <section id="mine" class="mine" aria-labelledby="mine-heading" hidden>
     <h2 id="mine-heading">我的排課</h2>
     <p id="mine-status" role="status"></p>
     <p id="room-status" role="status"></p>
     <p id="official-course-status" role="status"></p>
     <ul id="mine-list"></ul>
-    <button id="mine-add" type="button" class="primary">新增排課</button>
+    <button id="mine-add" type="button" class="suite-action suite-action--primary">新增排課</button>
     <form id="mine-form" hidden>
       <h3 id="mine-form-heading"></h3>
       <label>課名<input name="title" required></label>
@@ -79,8 +71,10 @@
       <label>希望教室<select name="preferred_room_id"></select></label>
       <label>官方課程（選填）<select name="official_course_id" aria-describedby="official-course-note"></select></label>
       <p id="official-course-note" role="status"></p>
-      <button class="primary" type="submit">儲存</button>
-      <button id="mine-cancel" type="button">取消</button>
+      <div class="suite-action-row">
+        <button class="suite-action suite-action--primary" type="submit">儲存</button>
+        <button class="suite-action" id="mine-cancel" type="button">取消</button>
+      </div>
     </form>
   </section>
   <section id="week" aria-label="排課週日曆" hidden>
@@ -104,7 +98,7 @@
     <section id="all-schedules" class="all-schedules" aria-labelledby="all-schedules-heading" hidden>
       <h2 id="all-schedules-heading">所有排課</h2>
       <details id="admin-add">
-        <summary>新增排課</summary>
+        <summary class="suite-action suite-action--primary">新增排課</summary>
         <form id="admin-add-form">
           <label>課名<input name="title" required></label>
           <label>日期<input name="class_date" type="date" required></label>
@@ -116,8 +110,10 @@
           <p id="admin-add-options-status" role="status"></p>
           <p id="admin-edit-note" role="status"></p>
           <p id="admin-add-status" role="status"></p>
-          <button class="primary" type="submit" disabled>儲存排課</button>
-          <button id="admin-edit-cancel" type="button" hidden>取消編輯</button>
+          <div class="suite-action-row">
+            <button class="suite-action suite-action--primary" type="submit" disabled>儲存排課</button>
+            <button class="suite-action" id="admin-edit-cancel" type="button" hidden>取消編輯</button>
+          </div>
         </form>
       </details>
       <p id="all-schedules-status" role="status"></p>
@@ -126,10 +122,12 @@
     </section>
   </section>
 </main>
+<script src="/static/suite-auth.js"></script>
+<script src="/static/suite-translations.js"></script>
+<script src="/static/suite-i18n.js"></script>
 <script>
-  const login = document.querySelector("#login");
-  const loginStatus = document.querySelector("#login-status");
-  const logout = document.querySelector("#logout");
+  const loginRequired = document.querySelector("#login-required");
+  const loginStatus = loginRequired.querySelector("[data-suite-session-status]");
   const week = document.querySelector("#week");
   const calendar = document.querySelector("#calendar");
   const range = document.querySelector("#range");
@@ -145,6 +143,7 @@
   const adminDeleteStatus = document.querySelector("#admin-delete-status");
   const adminDeleting = new Set();
   const adminAdd = document.querySelector("#admin-add");
+  const adminSummary = adminAdd.querySelector("summary");
   const adminAddForm = document.querySelector("#admin-add-form");
   const adminAddSubmit = adminAddForm.querySelector('[type="submit"]');
   const adminAddStatus = document.querySelector("#admin-add-status");
@@ -166,7 +165,7 @@
     preferred_room: "希望教室時段重疊",
   };
   const weekdays = ["星期一", "星期二", "星期三", "星期四", "星期五", "星期六", "星期日"];
-  const TOKEN_KEY = "se1151_access_token";
+  const TOKEN_KEY = suiteAuth.tokenKey;
   let token = null;
   let monday = currentMonday();
   let requestNumber = 0;
@@ -207,6 +206,15 @@
     return node;
   }
 
+  function courseHeading(course) {
+    return suiteI18n.localized(element("strong"), language => suiteI18n.name("course", course, language));
+  }
+
+  function roomDisplay(room) {
+    if (!room?.name) return element("span", "未指定");
+    return suiteI18n.localized(element("span"), language => suiteI18n.name("room", room, language));
+  }
+
   async function authenticatedRequest(path, session, options = {}) {
     const response = await fetch(path, {
       ...options,
@@ -230,19 +238,25 @@
       for (const course of courses) {
         const item = document.createElement("li");
         const time = course.start_time.slice(0, 5) + "–" + course.end_time.slice(0, 5);
-        const room = course.preferred_room_id === null ? "未指定" :
-          teacherRooms.get(course.preferred_room_id) ?? "教室 ID " + course.preferred_room_id;
-        item.append(element("strong", course.title),
-          element("div", course.class_date + " " + time + "｜希望教室：" + room));
+        const room = teacherRooms.get(course.preferred_room_id);
+        const details = element("div", course.class_date + " " + time + "｜");
+        details.append(element("span", "希望教室："), room ? roomDisplay(room) :
+          element("span", course.preferred_room_id == null ? "未指定" : "教室 ID " + course.preferred_room_id));
+        item.append(courseHeading(course), details);
         const edit = element("button", "編輯");
+        edit.className = "suite-action suite-action--edit";
         edit.onclick = () => openMineForm(course);
         const remove = element("button", "刪除");
-        remove.onclick = () => {
-          if (!savingMine && window.confirm("確定刪除「" + course.title + "」？")) {
+        remove.className = "suite-action suite-action--delete";
+        remove.onclick = async () => {
+          if (!savingMine && await suiteConfirmDelete("確定刪除「" + suiteI18n.name("course", course) + "」？")) {
             saveMine("/schedules/" + course.id, {method: "DELETE"});
           }
         };
-        item.append(edit, remove);
+        const actions = element("div", "");
+        actions.className = "suite-action-row";
+        actions.append(edit, remove);
+        item.append(actions);
         mineList.append(item);
       }
       mineStatus.textContent = courses.length ? "" : "你目前沒有排課";
@@ -259,7 +273,9 @@
       mineForm.elements[field].value = course?.[field] ?? "";
     }
     roomSelect.replaceChildren(new Option("未指定", ""));
-    for (const [id, name] of teacherRooms) roomSelect.add(new Option(name, id));
+    for (const [id, room] of teacherRooms) {
+      roomSelect.add(suiteI18n.localized(new Option("", id), language => suiteI18n.name("room", room, language)));
+    }
     const roomId = course?.preferred_room_id;
     if (roomId != null && !teacherRooms.has(roomId)) roomSelect.add(new Option("教室 ID " + roomId, roomId));
     roomSelect.value = roomId ?? "";
@@ -320,7 +336,7 @@
       const date = isoDate(addDays(start, offset));
       const column = document.createElement("section");
       column.className = "day";
-      column.append(element("h3", weekday + " " + date.slice(5)));
+      column.append(suiteI18n.localized(element("h3"), () => suiteI18n.text(weekday) + " " + date.slice(5)));
       for (const course of courses.filter(item => item.class_date === date)) {
         const card = document.createElement("article");
         card.className = "course";
@@ -346,9 +362,10 @@
           card.addEventListener("lostpointercapture", clearDrag);
         }
         const timeRange = course.start_time.slice(0, 5) + "–" + course.end_time.slice(0, 5);
-        const room = course.preferred_room?.name ?? "未指定";
-        card.append(element("p", timeRange), element("strong", course.title),
-          element("p", "教師：" + course.teacher_username), element("p", "希望教室：" + room));
+        const roomLine = element("p", "希望教室：");
+        roomLine.append(roomDisplay(course.preferred_room));
+        card.append(element("p", timeRange), courseHeading(course),
+          element("p", "教師：" + course.teacher_username), roomLine);
         for (const overlap of course.reservation_overlaps) {
           const range = overlap.start_time.slice(0, 5) + "-" + overlap.end_time.slice(0, 5);
           card.append(element("p", "希望教室與已核准借用重疊：" + range));
@@ -365,7 +382,8 @@
     adminAddForm.reset();
     for (const option of adminAddForm.querySelectorAll("option[data-original]")) option.remove();
     adminEditing = null;
-    adminAdd.querySelector("summary").textContent = "新增排課";
+    adminSummary.textContent = "新增排課";
+    adminSummary.classList.replace("suite-action--edit", "suite-action--primary");
     adminEditCancel.hidden = true;
     adminEditCancel.disabled = false;
     adminEditNote.textContent = "";
@@ -404,7 +422,8 @@
     adminEditNote.textContent = missing.length
       ? missing.join("、") + "的原值不在選項中，未變更時會保留。"
       : "";
-    adminAdd.querySelector("summary").textContent = "編輯排課";
+    adminSummary.textContent = "編輯排課";
+    adminSummary.classList.replace("suite-action--primary", "suite-action--edit");
     adminEditCancel.hidden = false;
     adminAddSubmit.disabled = false;
     adminAdd.open = true;
@@ -433,13 +452,13 @@
       messages.push("目前沒有可指派的教師。");
     } else {
       for (const {id, username} of teachers.value) {
-        adminAddForm.elements.teacher_id.add(new Option(username, id));
+        adminAddForm.elements.teacher_id.add(suiteI18n.original(new Option(username, id)));
       }
       adminAddSubmit.disabled = false;
     }
     if (rooms.status === "fulfilled") {
-      for (const {id, name} of rooms.value) {
-        adminAddForm.elements.preferred_room_id.add(new Option(name, id));
+      for (const room of rooms.value) {
+        adminAddForm.elements.preferred_room_id.add(suiteI18n.localized(new Option("", room.id), language => suiteI18n.name("room", room, language)));
       }
     } else {
       messages.push("無法載入教室選項。");
@@ -499,7 +518,7 @@
 
   async function deleteAdminSchedule(course, button, time) {
     if (!isAdmin || adminDeleting.has(course.id)) return;
-    if (!window.confirm(`確定刪除「${course.title}」？\n教師：${course.teacher_username}\n日期時段：${course.class_date} ${time}`)) return;
+    if (!await suiteConfirmDelete(`確定刪除「${suiteI18n.name("course", course)}」？\n教師：${course.teacher_username}\n日期時段：${course.class_date} ${time}`)) return;
 
     const session = token;
     adminDeleting.add(course.id);
@@ -535,19 +554,31 @@
       for (const course of courses) {
         const item = document.createElement("li");
         const time = course.start_time.slice(0, 5) + "–" + course.end_time.slice(0, 5);
-        item.append(element("strong", course.title), element("div",
-          `${course.teacher_username}｜${course.class_date} ${time}｜希望教室：${course.preferred_room_name ?? "未指定"}`));
+        const details = element("div", `${course.teacher_username}｜${course.class_date} ${time}｜`);
+        details.append(element("span", "希望教室："), roomDisplay({
+          id: course.preferred_room_id,
+          code: course.preferred_room_code,
+          name: course.preferred_room_name,
+          official_name_en: course.preferred_room_official_name_en,
+          name_zh_hant: course.preferred_room_name_zh_hant,
+        }));
+        item.append(courseHeading(course), details);
         const edit = element("button", "編輯");
+        edit.className = "suite-action suite-action--edit";
         edit.type = "button";
-        edit.className = "admin-edit-button";
+        edit.classList.add("admin-edit-button");
         edit.disabled = !adminOptionsReady;
         edit.onclick = () => openAdminEditor(course);
         const remove = element("button", "刪除");
+        remove.className = "suite-action suite-action--delete";
         remove.type = "button";
         remove.dataset.deleteId = course.id;
         remove.disabled = adminDeleting.has(course.id);
         remove.onclick = () => deleteAdminSchedule(course, remove, time);
-        item.append(edit, remove);
+        const actions = element("div", "");
+        actions.className = "suite-action-row";
+        actions.append(edit, remove);
+        item.append(actions);
         allSchedulesList.append(item);
       }
       allSchedulesStatus.textContent = courses.length ? "" : "目前沒有排課";
@@ -573,9 +604,11 @@
       for (const {first, second, reasons} of conflicts) {
         marked.add(String(first.id));
         marked.add(String(second.id));
-        const describe = course => `${course.title}（${course.class_date} ${course.start_time.slice(0, 5)}–${course.end_time.slice(0, 5)}）`;
-        const labels = reasons.map(reason => conflictLabels[reason]).join("、");
-        conflictList.append(element("li", `${describe(first)}、${describe(second)}｜${labels}`));
+        const describe = (course, language) => `${suiteI18n.name("course", course, language)} (${course.class_date} ${course.start_time.slice(0, 5)}–${course.end_time.slice(0, 5)})`;
+        conflictList.append(suiteI18n.localized(element("li"), language => {
+          const labels = reasons.map(reason => suiteI18n.text(conflictLabels[reason])).join(language === "en" ? ", " : "、");
+          return `${describe(first, language)} · ${describe(second, language)} | ${labels}`;
+        }));
       }
       for (const card of calendar.querySelectorAll("[data-schedule-id]")) {
         if (!marked.has(card.dataset.scheduleId)) continue;
@@ -675,9 +708,9 @@
     moveHelp.hidden = true;
     moveStatus.textContent = "";
     requestNumber++;
-    login.hidden = false;
+    loginRequired.hidden = false;
+    suiteAuth.render(null);
     loginStatus.textContent = message;
-    logout.hidden = true;
     week.hidden = true;
     calendar.replaceChildren();
     conflictsPanel.hidden = true;
@@ -732,14 +765,13 @@
       throw new Error("登入已失效，請重新登入。");
     }
     if (!profile.ok) throw new Error("無法取得帳號資料，請重新登入。");
-    const {role} = await profile.json();
+    const account = await profile.json();
+    const {role} = account;
     isAdmin = role === "admin";
     moveHelp.hidden = !isAdmin;
     token = sessionToken;
-    sessionStorage.setItem(TOKEN_KEY, token);
-    login.reset();
-    login.hidden = true;
-    logout.hidden = false;
+    loginRequired.hidden = true;
+    suiteAuth.render(account);
     week.hidden = false;
     monday = currentMonday();
     const loadingWeek = loadWeek();
@@ -754,7 +786,7 @@
       ]);
       if (token === session) {
         if (rooms.status === "fulfilled") {
-          teacherRooms = new Map(rooms.value.map(room => [room.id, room.name]));
+          teacherRooms = new Map(rooms.value.map(room => [room.id, room]));
         } else {
           roomStatus.textContent = "無法載入教室選項。";
         }
@@ -770,61 +802,17 @@
     await Promise.all([loadingWeek, loadingAdmin]);
   }
 
-  login.addEventListener("submit", async event => {
-    event.preventDefault();
-    const button = login.querySelector("button");
-    button.disabled = true;
-    loginStatus.textContent = "";
-    try {
-      const response = await fetch("/auth/login", {
-        method: "POST",
-        headers: {"Content-Type": "application/json"},
-        body: JSON.stringify(Object.fromEntries(new FormData(login))),
-      });
-      const result = await response.json();
-      if (!response.ok) throw new Error(typeof result.detail === "string" ? result.detail : "登入失敗，請確認帳號與密碼。");
-      await openSession(result.access_token);
-    } catch (error) {
-      loginStatus.textContent = error instanceof TypeError ? "無法連線，請再試一次。" : error.message;
-    } finally {
-      button.disabled = false;
-    }
-  });
-
-  logout.addEventListener("click", async () => {
-    const currentToken = token;
-    showLogin();
-    try {
-      const response = await fetch("/auth/logout", {
-        method: "POST", headers: {Authorization: "Bearer " + currentToken},
-      });
-      if (!response.ok && response.status !== 401) throw new Error();
-    } catch {
-      if (!token) loginStatus.textContent = "無法確認伺服器已登出。";
-    }
-  });
-
   async function restoreSession() {
     const stored = sessionStorage.getItem(TOKEN_KEY);
-    if (!stored) {
-      if (token) showLogin();
-      return;
-    }
-    const button = login.querySelector("button");
-    button.disabled = true;
+    if (!stored) return;
     try {
       await openSession(stored);
     } catch (error) {
       showLogin(error.message);
-    } finally {
-      button.disabled = false;
     }
   }
 
   restoreSession();
-  window.addEventListener("pageshow", event => {
-    if (event.persisted) restoreSession();
-  });
 
   document.querySelector("#prev").onclick = () => { monday = addDays(monday, -7); loadWeek(); };
   document.querySelector("#today").onclick = () => { monday = currentMonday(); loadWeek(); };

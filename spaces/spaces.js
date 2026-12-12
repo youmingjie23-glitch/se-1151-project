@@ -2,7 +2,7 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 const BASE_W = 1000;
 const BASE_H = 684;
 const MAX_ZOOM = 6;
-const TOKEN_KEY = "se1151_access_token";
+const TOKEN_KEY = suiteAuth.tokenKey;
 
 let token = sessionStorage.getItem(TOKEN_KEY) || "";
 let currentUser = null;
@@ -74,9 +74,6 @@ const btnPhotoNext = $("#btn-photo-next");
 const photoCounter = $("#photo-counter");
 const photoThumbs = $("#photo-thumbs");
 
-const loginDialog = $("#login-dialog");
-const loginForm = $("#login-form");
-const loginStatus = $("#login-status");
 
 const roomDialog = $("#room-dialog");
 const roomForm = $("#room-form");
@@ -507,14 +504,7 @@ function appendCenteredLines(parent, cx, cy, lines, fontSize, lineHeight, classN
 
 // Auth UI
 function updateAuthUI() {
-  const loggedIn = Boolean(currentUser);
-  $("#user-pill").hidden = !loggedIn;
-  if (loggedIn) {
-    const roleMap = { admin: "管理員", teacher: "教師", user: "一般帳號" };
-    $("#user-pill").textContent = `${currentUser.username}（${roleMap[currentUser.role] || currentUser.role}）`;
-  }
-  $("#btn-open-login").hidden = loggedIn;
-  $("#btn-logout").hidden = !loggedIn;
+  suiteAuth.render(currentUser);
   $("#map-legend").hidden = !isAdmin();
   renderDetail();
 }
@@ -632,6 +622,10 @@ function renderFloorHeading(fm) {
   }
 }
 
+function slotDisplayName(slot) {
+  return suiteI18n.name("room", {code: slot.code, name: slot.label, official_name_en: slot.official_name_en});
+}
+
 function renderFloorPlan() {
   const fm = getFloorMap();
   if (!fm) return;
@@ -662,27 +656,28 @@ function renderFloorPlan() {
     }
 
     if (item.label) {
+      const label = suiteI18n.text(item.label);
       const cx = x + w / 2;
       const cy = y + h / 2;
       const textClass = `svg-arch-text arch-${kind}`;
       if (kind === "entrance") {
-        appendCenteredLines(floorSvg, cx, cy, [item.label], 7.5, 9, textClass, { "font-weight": 700 });
+        appendCenteredLines(floorSvg, cx, cy, [label], 7.5, 9, textClass, { "font-weight": 700 });
       } else if (kind === "note") {
-        appendCenteredLines(floorSvg, cx, cy, [item.label], 10.5, 13, textClass, { "font-weight": 500 });
+        appendCenteredLines(floorSvg, cx, cy, [label], 10.5, 13, textClass, { "font-weight": 500 });
       } else {
         const isTallNarrow = h > w * 1.6 && w < 28;
         let fs, lines, lineH;
         if (isTallNarrow) {
-          const charCount = Math.max(1, item.label.length);
+          const charCount = Math.max(1, label.length);
           fs = Math.max(6.5, Math.min(10, w * 0.72, (h - 6) / (charCount * 1.16)));
           lineH = fs * 1.16;
-          lines = Array.from(item.label);
+          lines = Array.from(label);
         } else {
           fs = Math.max(6.8, Math.min(10, Math.min(w, h) * 0.28));
           lineH = fs * 1.22;
           const maxChars = Math.max(1, Math.floor((w - 4) / (fs * 1.05)));
           const maxLines = Math.max(1, Math.floor((h - 4) / (fs * 1.25)));
-          lines = wrapTextLines(item.label, maxChars, maxLines);
+          lines = wrapTextLines(label, maxChars, maxLines);
         }
         appendCenteredLines(floorSvg, cx, cy, lines, fs, lineH, textClass, {
           "font-weight": kind === "stair" ? 700 : 500,
@@ -715,12 +710,12 @@ function renderFloorPlan() {
       tabindex: "0",
     });
 
-    const labelName = room ? room.name : slot.label;
+    const labelName = room ? suiteI18n.name("room", room) : slotDisplayName(slot);
     const statusLabel = room
-      ? `有資料｜${room.capacity ? room.capacity + " 人" : "未填人數"}`
-      : "無資料（未建檔）";
+      ? [suiteI18n.text("有資料"), suiteI18n.text(room.capacity ? room.capacity + " 人" : "未填人數")].join(" · ")
+      : suiteI18n.text("無資料（未建檔）");
     const titleEl = svgEl("title");
-    titleEl.textContent = `${slot.code} ${labelName}（${statusLabel}）`;
+    titleEl.textContent = `${labelName}（${statusLabel}）`;
     g.append(titleEl);
 
     g.append(makeShapeElement(x, y, w, h, slot.shape, "room-bg"));
@@ -741,7 +736,7 @@ function renderFloorPlan() {
     const cx = slot.shape === "stadium-right" ? x + w * 0.45 : x + w / 2;
     const cy = y + h / 2;
 
-    if (w < 40 || h < 38) {
+    if (w < 40 || h < 38 || labelName === slot.code) {
       // Compact rooms (e.g., 5F offices, narrow equipment rooms): show crisp code cleanly
       const codeFs = Math.max(6.8, Math.min(9.5, w * 0.26, h * 0.36));
       appendCenteredLines(g, cx, cy, [slot.code], codeFs, codeFs * 1.15, "room-code-txt");
@@ -752,8 +747,8 @@ function renderFloorPlan() {
       const maxChars = Math.max(2, Math.floor((w - 8) / (labelFs * 1.06)));
       const availLines = Math.max(1, Math.min(3, Math.floor((h - codeFs * 2.1) / (labelFs * 1.24))));
       const displayLabel = room
-        ? room.name.replace(new RegExp(`^管?${slot.code.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*`), "") || room.name
-        : slot.label;
+        ? suiteI18n.name("room", room).replace(new RegExp(`^管?${slot.code.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*`), "") || suiteI18n.name("room", room)
+        : labelName;
       const lines = wrapTextLines(displayLabel, maxChars, availLines);
       const blockH = lines.length * (labelFs * 1.22) + codeFs * 1.25;
       let curY = cy - blockH / 2 + labelFs * 0.6;
@@ -898,7 +893,8 @@ function renderRoomList() {
     top.append(badges);
 
     const title = document.createElement("strong");
-    title.textContent = room ? room.name : slot.label;
+    title.textContent = room ? suiteI18n.name("room", room) : slotDisplayName(slot);
+    if (room) suiteI18n.original(title);
 
     const meta = document.createElement("div");
     meta.className = "card-meta";
@@ -1016,7 +1012,8 @@ function renderMedia(room) {
   }
   panoEmpty.hidden = true;
   panoContainer.hidden = false;
-  const panoTitle = room.name.startsWith(room.code) ? room.name : `${room.code} ${room.name}`;
+  const name = suiteI18n.name("room", room);
+  const panoTitle = name.startsWith(room.code) ? name : `${room.code} ${name}`;
   panoViewer = window.pannellum.viewer("panorama", {
     type: "equirectangular",
     panorama: resolveMediaUrl(room.panorama_url),
@@ -1124,7 +1121,7 @@ function renderDetail() {
   const room = getRoomForSlot(slot);
 
   if (!room) {
-    detailTitle.textContent = `${slot.code} ${slot.label}`;
+    detailTitle.textContent = slotDisplayName(slot);
     detailSubtitle.textContent = `管理學院 ${floor}｜地圖預設類型：${slot.default_type}`;
     btnBorrowRoom.hidden = true;
     detailAdminActions.hidden = true;
@@ -1138,7 +1135,8 @@ function renderDetail() {
     return;
   }
 
-  detailTitle.textContent = room.name;
+  detailTitle.textContent = suiteI18n.name("room", room);
+  suiteI18n.original(detailTitle);
   detailSubtitle.textContent = `空間編號：${room.code}｜有資料`;
   btnBorrowRoom.href = buildBorrowUrl(room);
   btnBorrowRoom.hidden = false;
@@ -1165,7 +1163,9 @@ function renderDetail() {
     eqBox.textContent = "尚未填寫設備資訊";
   }
 
-  $("#detail-description").textContent = room.description || "無特別備註。";
+  const description = $("#detail-description");
+  description.toggleAttribute("data-original-text", Boolean(room.description));
+  description.textContent = room.description || "無特別備註。";
   activePhotoIndex = 0;
   renderMedia(room);
 }
@@ -1175,6 +1175,11 @@ function renderAll() {
   renderRoomList();
   renderDetail();
 }
+
+document.addEventListener("suite-language-change", () => {
+  renderAll();
+  renderSearchDropdown();
+});
 
 floorTabs.addEventListener("click", (e) => {
   const btn = e.target.closest("button[data-floor]");
@@ -1234,50 +1239,12 @@ btnPhotoNext.addEventListener("click", () => {
   renderPhotoGallery(photos);
 });
 window.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && selectedSlotCode && !roomDialog.open && !loginDialog.open) {
+  if (e.key === "Escape" && selectedSlotCode && !document.querySelector("dialog[open]")) {
     closeDetailPanel();
   }
 });
 
 // Login / Logout
-$("#btn-open-login").addEventListener("click", () => {
-  loginForm.reset();
-  loginStatus.textContent = "";
-  loginStatus.classList.remove("error");
-  loginDialog.showModal();
-});
-$("#btn-cancel-login").addEventListener("click", () => loginDialog.close());
-
-loginForm.addEventListener("submit", async (e) => {
-  e.preventDefault();
-  loginStatus.textContent = "登入中…";
-  loginStatus.classList.remove("error");
-  try {
-    const data = await apiRequest("/auth/login", {
-      method: "POST",
-      body: JSON.stringify({
-        username: loginForm.elements.username.value.trim(),
-        password: loginForm.elements.password.value,
-      }),
-    });
-    token = data.access_token;
-    sessionStorage.setItem(TOKEN_KEY, token);
-    await checkSession();
-    loginDialog.close();
-  } catch (err) {
-    loginStatus.textContent = err.message;
-    loginStatus.classList.add("error");
-  }
-});
-
-$("#btn-logout").addEventListener("click", async () => {
-  try { await apiRequest("/auth/logout", { method: "POST" }); } catch {}
-  token = "";
-  sessionStorage.removeItem(TOKEN_KEY);
-  currentUser = null;
-  updateAuthUI();
-});
-
 // Admin Room Form (strictly tied to clicked map slot, NO X/Y inputs)
 function renderFormPhotos() {
   formPhotosLabel.textContent = `一般照片（最多 ${MAX_PHOTOS} 張，目前已上傳 ${formPhotos.length} / ${MAX_PHOTOS} 張）`;
@@ -1441,198 +1408,21 @@ roomForm.addEventListener("submit", async (e) => {
   }
 });
 
-$("#btn-delete-room").addEventListener("click", async () => {
+$("#btn-delete-room").addEventListener("click", async event => {
+  const button = event.currentTarget;
   const found = findSlotByCode(selectedSlotCode);
   if (!found) return;
   const room = getRoomForSlot(found.slot);
   if (!room) return;
-  if (!window.confirm(`確定要清空「${room.name}」的資料嗎？（清空後地圖上的此空間會回到「無資料」狀態）`)) return;
+  if (!await suiteConfirmDelete(`確定要清空「${suiteI18n.name("room", room)}」的資料嗎？（清空後地圖上的此空間會回到「無資料」狀態）`)) return;
+  button.disabled = true;
   try {
     await apiRequest(`/rooms/${room.id}`, { method: "DELETE" });
     await loadData();
   } catch (err) {
-    window.alert("清空失敗：" + err.message);
-  }
-});
-
-// Topbar module switcher dropdown with Material 3 Expressive Spring physics
-// (stiffness + damping + velocity-preserving interruption & retargeting)
-const moduleSwitcher = $("#module-switcher");
-const btnModuleMenu = $("#btn-module-menu");
-const moduleMenu = $("#module-menu");
-const moduleChevron = btnModuleMenu.querySelector(".module-chevron");
-const moduleMenuItems = Array.from(moduleMenu.querySelectorAll("a"));
-
-function createSpring({ stiffness = 420, dampingRatio = 0.65, value = 0, precision = 0.001 } = {}) {
-  const damping = 2 * dampingRatio * Math.sqrt(stiffness);
-  return { value, target: value, velocity: 0, stiffness, damping, precision };
-}
-
-function stepSpring(s, dt) {
-  let rem = Math.min(dt, 0.05);
-  while (rem > 0) {
-    const h = Math.min(rem, 0.008);
-    const force = -s.stiffness * (s.value - s.target) - s.damping * s.velocity;
-    s.velocity += force * h;
-    s.value += s.velocity * h;
-    rem -= h;
-  }
-  const done = Math.abs(s.value - s.target) < s.precision && Math.abs(s.velocity) < s.precision * 10;
-  if (done) {
-    s.value = s.target;
-    s.velocity = 0;
-  }
-  return !done;
-}
-
-const reducedMotionQuery = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
-const menuSpatialSpring = createSpring({ stiffness: 420, dampingRatio: 0.64, value: 0 });
-const menuEffectsSpring = createSpring({ stiffness: 900, dampingRatio: 1.0, value: 0 });
-const chevronSpring = createSpring({ stiffness: 520, dampingRatio: 0.56, value: 0 });
-const triggerScaleSpring = createSpring({ stiffness: 720, dampingRatio: 0.55, value: 1 });
-const itemSprings = moduleMenuItems.map((_, idx) => ({
-  spring: createSpring({ stiffness: 380, dampingRatio: 0.66, value: 0 }),
-  delayMs: idx * 38,
-  pendingTarget: 0,
-  activatedAt: 0,
-}));
-
-let moduleMenuOpen = false;
-let moduleSpringRaf = 0;
-let moduleSpringLastTs = 0;
-
-function renderModuleSpringFrame() {
-  const p = menuSpatialSpring.value;
-  const op = Math.max(0, Math.min(1, menuEffectsSpring.value));
-  const visible = moduleMenuOpen || op > 0.01;
-
-  moduleMenu.style.visibility = visible ? "visible" : "hidden";
-  moduleMenu.style.opacity = op.toFixed(3);
-  const ty = (1 - p) * -14;
-  const sx = 0.92 + 0.08 * p;
-  const sy = 0.82 + 0.18 * p;
-  moduleMenu.style.transform = `translateY(${ty.toFixed(2)}px) scale(${sx.toFixed(4)}, ${sy.toFixed(4)})`;
-
-  if (moduleChevron) {
-    const deg = chevronSpring.value * 180;
-    moduleChevron.style.transform = `rotate(${deg.toFixed(2)}deg)`;
-  }
-
-  btnModuleMenu.style.transform = Math.abs(triggerScaleSpring.value - 1) > 0.0005
-    ? `scale(${triggerScaleSpring.value.toFixed(4)})`
-    : "";
-
-  moduleMenuItems.forEach((item, idx) => {
-    const ip = itemSprings[idx].spring.value;
-    const itemTy = (1 - ip) * -8;
-    const itemScale = 0.96 + 0.04 * ip;
-    item.style.transform = `translateY(${itemTy.toFixed(2)}px) scale(${itemScale.toFixed(4)})`;
-    item.style.opacity = Math.max(0, Math.min(1, ip * 1.15)).toFixed(3);
-  });
-}
-
-function runModuleSprings(now) {
-  const dt = moduleSpringLastTs ? (now - moduleSpringLastTs) / 1000 : 1 / 60;
-  moduleSpringLastTs = now;
-
-  let active = false;
-  active = stepSpring(menuSpatialSpring, dt) || active;
-  active = stepSpring(menuEffectsSpring, dt) || active;
-  active = stepSpring(chevronSpring, dt) || active;
-  active = stepSpring(triggerScaleSpring, dt) || active;
-
-  for (const entry of itemSprings) {
-    if (now >= entry.activatedAt) {
-      entry.spring.target = entry.pendingTarget;
-    } else {
-      active = true;
-    }
-    active = stepSpring(entry.spring, dt) || active;
-  }
-
-  renderModuleSpringFrame();
-
-  if (active) {
-    moduleSpringRaf = requestAnimationFrame(runModuleSprings);
-  } else {
-    moduleSpringRaf = 0;
-    moduleSpringLastTs = 0;
-  }
-}
-
-function kickModuleSprings() {
-  if (reducedMotionQuery?.matches) {
-    menuSpatialSpring.value = menuSpatialSpring.target;
-    menuSpatialSpring.velocity = 0;
-    menuEffectsSpring.value = menuEffectsSpring.target;
-    menuEffectsSpring.velocity = 0;
-    chevronSpring.value = chevronSpring.target;
-    chevronSpring.velocity = 0;
-    triggerScaleSpring.value = triggerScaleSpring.target;
-    triggerScaleSpring.velocity = 0;
-    for (const entry of itemSprings) {
-      entry.spring.target = entry.pendingTarget;
-      entry.spring.value = entry.pendingTarget;
-      entry.spring.velocity = 0;
-    }
-    renderModuleSpringFrame();
-    return;
-  }
-  if (!moduleSpringRaf) {
-    moduleSpringLastTs = 0;
-    moduleSpringRaf = requestAnimationFrame(runModuleSprings);
-  }
-}
-
-function setModuleMenuOpen(open) {
-  moduleMenuOpen = open;
-  moduleSwitcher.classList.toggle("is-open", open);
-  btnModuleMenu.setAttribute("aria-expanded", String(open));
-
-  const target = open ? 1 : 0;
-  menuSpatialSpring.target = target;
-  menuEffectsSpring.target = target;
-  chevronSpring.target = target;
-
-  const now = performance.now();
-  itemSprings.forEach((entry, idx) => {
-    entry.pendingTarget = target;
-    // Stagger only when opening; collapse together cleanly on close
-    entry.activatedAt = open ? now + entry.delayMs : now;
-    if (!open) entry.spring.target = 0;
-    else if (idx === 0) entry.spring.target = 1;
-  });
-
-  kickModuleSprings();
-}
-
-btnModuleMenu.addEventListener("pointerdown", () => {
-  triggerScaleSpring.target = 0.96;
-  kickModuleSprings();
-});
-window.addEventListener("pointerup", () => {
-  if (triggerScaleSpring.target !== 1) {
-    triggerScaleSpring.target = 1;
-    kickModuleSprings();
-  }
-});
-btnModuleMenu.addEventListener("pointercancel", () => {
-  triggerScaleSpring.target = 1;
-  kickModuleSprings();
-});
-
-btnModuleMenu.addEventListener("click", (e) => {
-  e.stopPropagation();
-  setModuleMenuOpen(!moduleMenuOpen);
-});
-
-document.addEventListener("click", (e) => {
-  if (!moduleSwitcher.contains(e.target) && moduleMenuOpen) setModuleMenuOpen(false);
-});
-
-window.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && moduleMenuOpen) {
-    setModuleMenuOpen(false);
+    window.alert(suiteI18n.text("清空失敗：" + err.message));
+  } finally {
+    button.disabled = false;
   }
 });
 
@@ -1649,7 +1439,7 @@ function scoreSearchEntry(floor, slot, room, rawQuery) {
   const q = rawQuery.trim().toLowerCase();
   const qNoPrefix = q.replace(/^管/, "");
   const code = slot.code.toLowerCase();
-  const displayName = (room ? room.name : `${slot.code} ${slot.label}`).toLowerCase();
+  const displayName = (room ? `${room.name} ${suiteI18n.name("room", room)}` : `${slot.code} ${slot.label} ${slotDisplayName(slot)}`).toLowerCase();
   const label = slot.label.toLowerCase();
   const roomType = (room ? room.room_type : slot.default_type).toLowerCase();
   const equip = (room?.equipment || "").toLowerCase();
@@ -1728,7 +1518,8 @@ function renderSearchDropdown() {
     floorTag.textContent = floor;
     const nameEl = document.createElement("span");
     nameEl.className = "search-name";
-    nameEl.textContent = room ? room.name : `${slot.code} ${slot.label}`;
+    nameEl.textContent = room ? suiteI18n.name("room", room) : slotDisplayName(slot);
+    if (room) suiteI18n.original(nameEl);
     main.append(floorTag, nameEl);
 
     const meta = document.createElement("div");

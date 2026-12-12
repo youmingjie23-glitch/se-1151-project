@@ -5,67 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>空間／物品預約借用系統｜1151 SE 專題</title>
   <link rel="stylesheet" href="/static/styles.css">
+  <link rel="stylesheet" href="/static/suite.css">
 </head>
-<body>
-  <header class="topbar">
-    <div class="topbar-inner">
-      <div class="brand">
-        <span class="brand-badge">模組二</span>
-        <div>
-          <h1>空間／物品預約借用系統</h1>
-          <p class="subtitle">1151 SE 軟體工程期末專題</p>
-        </div>
-      </div>
-      <div id="user-controls" class="user-controls hidden">
-        <div class="user-pill">
-          <span id="current-username" class="username-text"></span>
-          <span id="current-role-badge" class="role-badge"></span>
-        </div>
-        <button id="logout-btn" type="button" class="btn btn-outline">登出</button>
-      </div>
-    </div>
-  </header>
+<body class="se-suite">
+  <header class="suite-header" data-suite-header="/ui"></header>
 
   <main class="container">
+    <h1 class="suite-page-title">空間與物品預約</h1>
     <div id="toast-banner" class="toast hidden" role="alert"></div>
 
-    <!-- 登入 / 註冊畫面 -->
-    <section id="auth-section" class="auth-wrapper">
-      <div class="card auth-card">
-        <div class="auth-tabs">
-          <button id="show-login-tab" type="button" class="tab-btn active">帳號登入</button>
-          <button id="show-register-tab" type="button" class="tab-btn">註冊帳號</button>
-        </div>
-
-        <form id="login-form" class="form-stack">
-          <h2>登入系統</h2>
-          <p class="hint">請使用已審核通過的帳號登入（呼叫 <code>POST /auth/login</code>）。</p>
-          <label class="field">
-            <span>帳號</span>
-            <input id="login-username" type="text" required minlength="3" maxlength="50" autocomplete="username" placeholder="輸入帳號">
-          </label>
-          <label class="field">
-            <span>密碼</span>
-            <input id="login-password" type="password" required minlength="1" maxlength="128" autocomplete="current-password" placeholder="輸入密碼">
-          </label>
-          <button type="submit" class="btn btn-primary btn-full">登入</button>
-        </form>
-
-        <form id="register-form" class="form-stack hidden">
-          <h2>註冊一般帳號</h2>
-          <p class="hint">帳號 3–50 字元（英數與 <code>_.-</code>），密碼 12–128 字元，註冊後須經管理員審核通過才可登入。</p>
-          <label class="field">
-            <span>帳號</span>
-            <input id="register-username" type="text" required minlength="3" maxlength="50" autocomplete="username" placeholder="例如 student01">
-          </label>
-          <label class="field">
-            <span>密碼</span>
-            <input id="register-password" type="password" required minlength="12" maxlength="128" autocomplete="new-password" placeholder="至少 12 字元">
-          </label>
-          <button type="submit" class="btn btn-primary btn-full">送出註冊</button>
-        </form>
-      </div>
-    </section>
+    <section id="auth-section" data-suite-guest="登入後即可預約教室與物品。"></section>
 
     <!-- 主操作介面 -->
     <section id="app-section" class="hidden">
@@ -140,13 +89,13 @@
               <div class="items-box">
                 <div class="items-box-header">
                   <span>借用物品（可多選）</span>
-                  <button id="add-item-row-btn" type="button" class="btn btn-small btn-outline">+ 新增物品</button>
+                  <button id="add-item-row-btn" type="button" class="suite-action suite-action--primary">+ 新增物品</button>
                 </div>
                 <div id="selected-items-container" class="selected-items-list"></div>
                 <p id="available-items-hint" class="hint small"></p>
               </div>
 
-              <button type="submit" class="btn btn-primary btn-full">送出預約申請</button>
+              <button type="submit" class="suite-action suite-action--primary btn-full">送出預約申請</button>
             </form>
           </section>
         </div>
@@ -242,6 +191,9 @@
     </section>
   </main>
 
+  <script src="/static/suite-auth.js"></script>
+  <script src="/static/suite-translations.js"></script>
+  <script src="/static/suite-i18n.js"></script>
   <script src="/static/app.js"></script>
 </body>
 </html>
