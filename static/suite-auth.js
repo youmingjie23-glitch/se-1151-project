@@ -1,5 +1,6 @@
 const suiteAuth = (() => {
   const tokenKey = "se1151_access_token";
+  const checking = Boolean(sessionStorage.getItem(tokenKey));
   const header = document.querySelector("[data-suite-header]");
   header.innerHTML = `
     <div class="suite-header-inner">
@@ -17,7 +18,8 @@ const suiteAuth = (() => {
   controls.classList.add("suite-auth-actions");
   controls.innerHTML = `
     <span class="suite-account" hidden></span>
-    <button class="suite-auth-button" type="button" data-open-suite-login>登入</button>
+    <span class="suite-session-pending" role="status"${checking ? "" : " hidden"}>正在確認登入狀態…</span>
+    <button class="suite-auth-button" type="button" data-open-suite-login${checking ? " hidden" : ""}>登入</button>
     <button class="suite-auth-button" type="button" data-suite-logout hidden>登出</button>
     <span class="suite-auth-error" role="status" hidden></span>
   `;
@@ -43,20 +45,24 @@ const suiteAuth = (() => {
   const submit = form.querySelector("[type=submit]");
   const account = controls.querySelector(".suite-account");
   const logout = controls.querySelector("[data-suite-logout]");
-  const logoutError = controls.querySelector("[role=status]");
+  const logoutError = controls.querySelector(".suite-auth-error");
   const login = controls.querySelector("[data-open-suite-login]");
+  const pending = controls.querySelector(".suite-session-pending");
 
   function render(user) {
     const labels = {admin: "管理員", teacher: "教師", user: "一般使用者"};
     account.textContent = user ? `${user.username}（${labels[user.role] ?? user.role}）` : "";
     account.title = account.textContent;
     account.hidden = !user;
+    pending.hidden = true;
+    if (guest) guest.hidden = Boolean(user);
     login.hidden = Boolean(user);
     logout.hidden = !user;
   }
 
   const guest = document.querySelector("[data-suite-guest]");
   if (guest) {
+    guest.hidden = checking;
     guest.classList.add("suite-guest-card");
     guest.setAttribute("aria-labelledby", "suite-guest-title");
     guest.innerHTML = `

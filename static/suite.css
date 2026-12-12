@@ -98,6 +98,15 @@
   white-space: nowrap;
 }
 
+.suite-session-pending {
+  color: var(--suite-muted);
+  font-size: .9rem;
+}
+
+.se-suite .suite-guest-card[hidden] {
+  display: none;
+}
+
 .suite-header .suite-auth-error {
   position: absolute;
   inset-block-start: 100%;

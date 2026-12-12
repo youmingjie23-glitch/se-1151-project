@@ -1,9 +1,10 @@
 from datetime import datetime
 from hashlib import sha256
 from secrets import token_urlsafe
+from time import perf_counter
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Response
+from fastapi import APIRouter, Depends, HTTPException, Path, Request, Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pwdlib import PasswordHash
 from pydantic import BaseModel, Field, SecretStr, StringConstraints, field_validator
@@ -84,8 +85,10 @@ def session_hash(
 SessionHash = Annotated[bytes, Depends(session_hash)]
 
 
-def current_user(token_hash: SessionHash) -> Account:
+def current_user(token_hash: SessionHash, request: Request, response: Response) -> Account:
+    started = perf_counter()
     with connect() as db:
+        connected = perf_counter()
         row = db.execute(
             """
             SELECT u.id, u.username, u.role, u.status, u.created_at, u.reviewed_at, u.reviewed_by
@@ -96,6 +99,11 @@ def current_user(token_hash: SessionHash) -> Account:
         ).fetchone()
     if row is None:
         raise unauthorized()
+    if request.url.path == "/auth/me":
+        response.headers["Server-Timing"] = (
+            f"db_connect;dur={(connected - started) * 1000:.1f}, "
+            f"db_query;dur={(perf_counter() - connected) * 1000:.1f}"
+        )
     return Account.model_validate(row)
 
 
@@ -130,7 +138,9 @@ def register(account: Registration):
 
 @router.post("/auth/login", response_model=LoginToken)
 def login(credentials: Credentials, response: Response):
+    started = perf_counter()
     with connect() as db:
+        connected = perf_counter()
         account = db.execute(
             "SELECT id, password_hash, status FROM users WHERE username = %s",
             (credentials.username,),
@@ -139,7 +149,10 @@ def login(credentials: Credentials, response: Response):
         if account is None:
             passwords.hash(password)
             raise unauthorized("帳號或密碼錯誤")
-        if not passwords.verify(password, account["password_hash"]):
+        verify_started = perf_counter()
+        verified = passwords.verify(password, account["password_hash"])
+        verify_ms = (perf_counter() - verify_started) * 1000
+        if not verified:
             raise unauthorized("帳號或密碼錯誤")
         if account["status"] != "approved":
             detail = "帳號尚待審核" if account["status"] == "pending" else "帳號審核未通過"
@@ -158,6 +171,11 @@ def login(credentials: Credentials, response: Response):
         if session is None:
             raise HTTPException(403, "帳號目前無法登入")
     response.headers["Cache-Control"] = "no-store"
+    response.headers["Server-Timing"] = (
+        f"db_connect;dur={(connected - started) * 1000:.1f}, "
+        f"password_verify;dur={verify_ms:.1f}, "
+        f"db_query;dur={(perf_counter() - connected) * 1000 - verify_ms:.1f}"
+    )
     return LoginToken(access_token=token, expires_at=session["expires_at"])
 
 
