@@ -49,7 +49,7 @@ ALLOWED_IMAGE_TYPES = {
     "image/webp": ".webp",
 }
 MAX_IMAGE_BYTES = 15 * 1024 * 1024
-MAX_PHOTOS_PER_ROOM = 4
+MAX_PHOTOS_PER_ROOM = 6
 
 ROOM_COLUMNS = """
     id, code, name, capacity, building, floor, room_type,

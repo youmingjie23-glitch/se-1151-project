@@ -29,7 +29,7 @@
   <script defer src="/static/suite-auth.js"></script>
   <script defer src="/static/suite-translations.js"></script>
   <script defer src="/static/suite-i18n.js"></script>
-  <script defer src="/spaces/spaces.js?v=21"></script>
+  <script defer src="/spaces/spaces.js?v=24"></script>
   <link rel="stylesheet" href="/static/suite.css">
 </head>
 <body class="se-suite">
@@ -174,6 +174,7 @@
               <span id="photo-counter" class="photo-counter">1 / 1</span>
             </div>
             <div id="photo-thumbs" class="photo-thumbs"></div>
+            <a id="photo-source" href="#" target="_blank" rel="noopener noreferrer" hidden>校方照片來源</a>
           </div>
 
           <div id="pano-empty" class="pano-empty">
@@ -531,7 +532,7 @@
           <input id="panorama-file" type="file" accept="image/jpeg,image/png,image/webp">
         </label>
         <div class="field full">
-          <span id="form-photos-label">一般照片（最多 4 張，目前已上傳 0 / 4 張）</span>
+          <span id="form-photos-label">一般照片（最多 6 張，目前已上傳 0 / 6 張）</span>
           <input id="photos-file" type="file" accept="image/jpeg,image/png,image/webp" multiple>
           <div id="form-photo-list" class="form-photo-list" hidden></div>
         </div>

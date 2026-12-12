@@ -10,6 +10,8 @@ let currentUser = null;
 let floorMaps = [];
 let dbRooms = [];
 let roomByCode = new Map();
+const schoolPhotosByCode = new Map();
+const schoolPhotoSources = new Map();
 let activeFloor = "2F";
 let selectedSlotCode = null;
 let listTab = "filled";
@@ -17,9 +19,9 @@ let editingRoomId = null;
 let panoViewer = null;
 let mediaMode = "photo";     // "photo" | "pano"
 let activePhotoIndex = 0;
-let formPhotos = [];         // Up to 4 regular photo URLs in modal
+let formPhotos = [];
 let mediaVersion = Date.now();
-const MAX_PHOTOS = 4;
+const MAX_PHOTOS = 6;
 
 function resolveMediaUrl(url) {
   if (!url) return "";
@@ -92,6 +94,7 @@ const galleryMainImg = $("#gallery-main-img");
 const btnPhotoPrev = $("#btn-photo-prev");
 const btnPhotoNext = $("#btn-photo-next");
 const photoCounter = $("#photo-counter");
+const photoSource = $("#photo-source");
 const photoThumbs = $("#photo-thumbs");
 
 
@@ -1069,6 +1072,35 @@ function getMediaRenderKey(room) {
   ]);
 }
 
+async function loadSchoolPhotos() {
+  try {
+    const response = await fetch("/static/school-room-photos.json");
+    if (!response.ok) return;
+    for (const [code, photos] of Object.entries(await response.json())) {
+      schoolPhotosByCode.set(code, photos.map(photo => photo.image_url));
+      for (const photo of photos) schoolPhotoSources.set(photo.image_url, photo.source_url);
+    }
+  } catch (error) {
+    console.warn("School room photos could not be loaded", error);
+  }
+}
+
+function getRoomMedia(slot) {
+  if (!slot) return null;
+  const room = getRoomForSlot(slot);
+  if (room?.photo_urls?.some(Boolean)) return room;
+  const photoUrls = schoolPhotosByCode.get(slot.code);
+  return photoUrls?.length ? {code: slot.code, ...room, photo_urls: photoUrls} : room;
+}
+
+function syncRoomMedia(slot) {
+  const media = getRoomMedia(slot);
+  if (getMediaRenderKey(media) === lastRenderedMediaKey) return;
+  mediaMode = "photo";
+  activePhotoIndex = 0;
+  renderMedia(media);
+}
+
 function destroyPanorama() {
   if (panoViewer) {
     try { panoViewer.destroy(); } catch {}
@@ -1083,6 +1115,10 @@ function renderPhotoGallery(photos) {
   }
   activePhotoIndex = Math.max(0, Math.min(photos.length - 1, activePhotoIndex));
   galleryMainImg.src = resolveMediaUrl(photos[activePhotoIndex]);
+  const source = schoolPhotoSources.get(photos[activePhotoIndex]);
+  photoSource.hidden = !source;
+  if (source) photoSource.href = source;
+  else photoSource.removeAttribute("href");
   photoCounter.textContent = `${activePhotoIndex + 1} / ${photos.length}`;
   const multi = photos.length > 1;
   btnPhotoPrev.hidden = !multi;
@@ -1163,12 +1199,13 @@ function renderMedia(room) {
   panoContainer.hidden = false;
   const name = suiteI18n.name("room", room);
   const panoTitle = name.startsWith(room.code) ? name : `${room.code} ${name}`;
+  const isTestPanorama = room.panorama_url === "/static/panoramas/qa-260-360-test.png";
   panoViewer = window.pannellum.viewer("panorama", {
     type: "equirectangular",
     panorama: resolveMediaUrl(room.panorama_url),
     autoLoad: true,
     compass: true,
-    title: panoTitle,
+    title: isTestPanorama ? `${suiteI18n.text("360° 測試圖")} · ${panoTitle}` : panoTitle,
     strings: {
       loadButtonLabel: "載入 360° 全景",
       loadingLabel: "載入全景中…",
@@ -1293,9 +1330,7 @@ function renderDetail() {
       ? "此空間目前尚未建置資料，點擊下方按鈕即可新增此空間資料。"
       : "此空間目前尚未建置詳細資料。";
     detailEmptyAdmin.hidden = !isAdmin();
-    if (lastRenderedMediaKey !== "empty") {
-      renderMedia(null);
-    }
+    syncRoomMedia(slot);
     return;
   }
 
@@ -1330,12 +1365,7 @@ function renderDetail() {
   const description = $("#detail-description");
   description.toggleAttribute("data-original-text", Boolean(room.description));
   description.textContent = room.description || "無特別備註。";
-  const mediaKey = getMediaRenderKey(room);
-  if (mediaKey !== lastRenderedMediaKey) {
-    mediaMode = "photo";
-    activePhotoIndex = 0;
-    renderMedia(room);
-  }
+  syncRoomMedia(slot);
 }
 
 function renderAll() {
@@ -1415,19 +1445,18 @@ mediaModeSwitch.addEventListener("change", () => {
   if (mediaModeSwitch.disabled) return;
   mediaMode = mediaModeSwitch.checked ? "pano" : "photo";
   const found = findSlotByCode(selectedSlotCode);
-  const room = found ? getRoomForSlot(found.slot) : null;
-  renderMedia(room);
+  renderMedia(getRoomMedia(found?.slot));
 });
 btnPhotoPrev.addEventListener("click", () => {
   const found = findSlotByCode(selectedSlotCode);
-  const photos = found ? (getRoomForSlot(found.slot)?.photo_urls || []) : [];
+  const photos = getRoomMedia(found?.slot)?.photo_urls?.filter(Boolean) || [];
   if (photos.length <= 1) return;
   activePhotoIndex = (activePhotoIndex - 1 + photos.length) % photos.length;
   renderPhotoGallery(photos);
 });
 btnPhotoNext.addEventListener("click", () => {
   const found = findSlotByCode(selectedSlotCode);
-  const photos = found ? (getRoomForSlot(found.slot)?.photo_urls || []) : [];
+  const photos = getRoomMedia(found?.slot)?.photo_urls?.filter(Boolean) || [];
   if (photos.length <= 1) return;
   activePhotoIndex = (activePhotoIndex + 1) % photos.length;
   renderPhotoGallery(photos);
@@ -2127,7 +2156,7 @@ if (guideDialog) {
 // Init
 window.addEventListener("DOMContentLoaded", async () => {
   applyTheme(getCurrentTheme(), false);
-  await checkSession();
+  await Promise.all([checkSession(), loadSchoolPhotos()]);
   await loadData();
   if (!isGuideHidden() && !document.querySelector("dialog[open]")) {
     openGuideDialog(0);

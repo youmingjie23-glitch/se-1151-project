@@ -502,6 +502,8 @@ AACSB國際認證辦公室|AACSB Accreditation Office
 事由：|Purpose:
 審核意見：|Review note:
 語言|Language
+校方照片來源|University photo source
+360° 測試圖|360° test image
 正在確認登入狀態…|Checking sign-in status…
 切換至 3D 立體平面圖|Switch to 3D floor plan
 切換回 2D 平面圖|Switch to 2D floor plan
