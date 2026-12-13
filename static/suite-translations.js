@@ -501,7 +501,8 @@ AACSB國際認證辦公室|AACSB Accreditation Office
 /static/panoramas/... 或 https://...|/static/panoramas/... or https://...
 事由：|Purpose:
 審核意見：|Review note:
-課名搜尋|Search courses
+顯示課程選項|Show course options
+找不到符合的課程|No matching courses
 輸入課號或課名|Enter a course code or title
 自訂課名|Custom course title
 語言|Language

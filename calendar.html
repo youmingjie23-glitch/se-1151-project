@@ -20,6 +20,30 @@
     button.primary { background: #17645b; border-color: #17645b; color: white; }
     button.primary:hover { background: #124f48; }
     form { background: white; border-radius: .8rem; padding: 1.25rem; max-width: 26rem; }
+    .course-picker { position: relative; margin: 1rem 0; }
+    .course-picker > label { margin: 0 0 .35rem; }
+    .course-picker-field {
+      display: flex; align-items: center; gap: .45rem; padding-inline-start: .7rem;
+      border: 1px solid #91a4af; border-radius: 1.5rem; background: white; color: #455c66;
+    }
+    .course-picker-field:focus-within { outline: 2px solid #17645b; outline-offset: 2px; }
+    .se-suite .course-picker-field input:focus-visible { outline: 0; }
+    .course-picker-field svg { width: 1rem; height: 1rem; flex: none; }
+    .course-picker-field input[type="search"] {
+      width: 100%; min-width: 0; padding: .55rem 0; border: 0; outline: 0; background: transparent;
+    }
+    .course-picker-field button {
+      flex: none; min-width: 2.75rem; border: 0; border-radius: 0 1.5rem 1.5rem 0; background: transparent;
+    }
+    .course-picker-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .course-picker-options {
+      position: absolute; inset: 100% 0 auto; z-index: 3; max-height: 15rem; overflow: auto;
+      margin-top: .3rem; padding: .25rem; background: white; border: 1px solid #91a4af;
+      border-radius: .65rem; box-shadow: 0 .35rem 1rem #23374226;
+    }
+    .course-picker-options button { display: block; width: 100%; text-align: start; border: 0; overflow-wrap: anywhere; }
+    .course-picker-options button:is(:hover, :focus-visible, [aria-current="true"]) { background: #e4f1ee; }
+    .course-picker-options p { margin: .5rem; }
     label[hidden] { display: none; }
     label { display: grid; gap: .35rem; margin: 1rem 0; }
     .toolbar { margin: 1.15rem 0; }
@@ -65,8 +89,16 @@
     <button id="mine-add" type="button" class="suite-action suite-action--primary">新增排課</button>
     <form id="mine-form" hidden>
       <h3 id="mine-form-heading"></h3>
-      <label>課名搜尋<input type="search" data-course-search placeholder="輸入課號或課名" autocomplete="off"></label>
-      <label>課名<select name="official_course_id"></select></label>
+      <div class="course-picker" data-course-picker>
+        <label for="mine-course-search">課名</label>
+        <div class="course-picker-field">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg>
+          <input id="mine-course-search" type="search" data-course-search placeholder="輸入課號或課名" autocomplete="off" aria-controls="mine-course-options">
+          <button type="button" data-course-toggle aria-expanded="false" aria-controls="mine-course-options"><span class="course-picker-label">顯示課程選項</span><span aria-hidden="true">▾</span></button>
+        </div>
+        <div id="mine-course-options" class="course-picker-options" hidden></div>
+        <input type="hidden" name="official_course_id">
+      </div>
       <label data-custom-title>自訂課名<input name="title" required></label>
       <label>日期<input name="class_date" type="date" required></label>
       <label>開始時間<input name="start_time" required placeholder="09:00"></label>
@@ -102,8 +134,16 @@
       <details id="admin-add">
         <summary class="suite-action suite-action--primary">新增排課</summary>
         <form id="admin-add-form">
-          <label>課名搜尋<input type="search" data-course-search placeholder="輸入課號或課名" autocomplete="off"></label>
-          <label>課名<select name="official_course_id"></select></label>
+          <div class="course-picker" data-course-picker>
+            <label for="admin-course-search">課名</label>
+            <div class="course-picker-field">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg>
+              <input id="admin-course-search" type="search" data-course-search placeholder="輸入課號或課名" autocomplete="off" aria-controls="admin-course-options">
+              <button type="button" data-course-toggle aria-expanded="false" aria-controls="admin-course-options"><span class="course-picker-label">顯示課程選項</span><span aria-hidden="true">▾</span></button>
+            </div>
+            <div id="admin-course-options" class="course-picker-options" hidden></div>
+            <input type="hidden" name="official_course_id">
+          </div>
           <label data-custom-title>自訂課名<input name="title" required></label>
           <label>日期<input name="class_date" type="date" required></label>
           <label>開始時間<input name="start_time" required placeholder="09:00"></label>
@@ -247,6 +287,7 @@
         item.append(courseHeading(course), details);
         const edit = element("button", "編輯");
         edit.className = "suite-action suite-action--edit";
+        edit.disabled = savingMine;
         edit.onclick = () => openMineForm(course);
         const remove = element("button", "刪除");
         remove.className = "suite-action suite-action--delete";
@@ -268,46 +309,92 @@
   }
 
   function coursePicker(form) {
-    const search = form.querySelector("[data-course-search]");
-    const select = form.elements.official_course_id;
+    const picker = form.querySelector("[data-course-picker]");
+    const search = picker.querySelector("[data-course-search]");
+    const toggle = picker.querySelector("[data-course-toggle]");
+    const options = picker.querySelector(".course-picker-options");
+    const officialId = form.elements.official_course_id;
     const title = form.elements.title;
     const custom = form.querySelector("[data-custom-title]");
     let courses = [];
-    let selectedId = "";
+    let displayValue = "";
     let customTitle = "";
 
-    function renderOptions() {
-      const query = search.value.trim().toLowerCase();
-      select.replaceChildren(new Option("自訂課名", ""));
-      for (const course of courses) {
-        const id = String(course.id);
-        if (id !== selectedId && ![course.course_code, course.title].some(value => value.toLowerCase().includes(query))) continue;
-        select.add(new Option(`${course.course_code}・${course.section}・${course.title}`, id));
-      }
-      if (selectedId && !Array.from(select.options).some(option => option.value === selectedId)) {
-        select.add(new Option("保留原關聯（ID " + selectedId + "）", selectedId));
-      }
-      select.value = selectedId;
-      custom.hidden = Boolean(selectedId);
-      title.required = !selectedId;
+    function close() {
+      options.hidden = true;
+      toggle.setAttribute("aria-expanded", "false");
+      search.value = displayValue;
     }
 
-    search.addEventListener("input", renderOptions);
-    select.addEventListener("change", () => {
-      if (!selectedId) customTitle = title.value;
-      selectedId = select.value;
-      title.value = courses.find(course => String(course.id) === selectedId)?.title ?? customTitle;
-      renderOptions();
+    function choose(course) {
+      if (!officialId.value) customTitle = title.value;
+      officialId.value = course?.id ?? "";
+      title.value = course?.title ?? customTitle;
+      displayValue = course?.title ?? "";
+      custom.hidden = Boolean(course);
+      title.required = !course;
+      close();
+      (course ? search : title).focus();
+    }
+
+    function show(query = "") {
+      query = query.trim().toLowerCase();
+      const matches = courses.filter(course =>
+        [course.course_code, course.title].some(value => value.toLowerCase().includes(query))
+      );
+      options.replaceChildren();
+      if (!matches.length && query) options.append(element("p", "找不到符合的課程"));
+      for (const course of [null, ...matches]) {
+        const button = element("button", course
+          ? `${course.course_code}・${course.section}・${course.title}`
+          : "自訂課名");
+        button.type = "button";
+        if (course) suiteI18n.original(button);
+        if (String(course?.id ?? "") === officialId.value) button.setAttribute("aria-current", "true");
+        button.onclick = () => choose(course);
+        options.append(button);
+      }
+      options.hidden = false;
+      toggle.setAttribute("aria-expanded", "true");
+      options.scrollTop = 0;
+    }
+
+    search.addEventListener("input", () => show(search.value));
+    toggle.onclick = () => options.hidden ? show() : close();
+    picker.addEventListener("focusout", event => {
+      if (!picker.contains(event.relatedTarget)) close();
+    });
+    picker.addEventListener("keydown", event => {
+      if (event.key === "Escape" && !options.hidden) {
+        event.preventDefault();
+        close();
+        search.focus();
+      }
+      if (event.key === "Enter" && event.target === search) {
+        event.preventDefault();
+        if (options.hidden) show();
+        options.querySelector("button")?.focus();
+      }
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        if (options.hidden) show();
+        const buttons = Array.from(options.querySelectorAll("button"));
+        const current = buttons.indexOf(event.target);
+        const next = event.key === "ArrowDown" ? current + 1 : current - 1;
+        buttons[(next + buttons.length) % buttons.length]?.focus();
+      }
     });
 
     return {
-      reset(options, course = null) {
-        courses = options;
-        selectedId = String(course?.official_course_id ?? "");
+      reset(availableCourses, course = null) {
+        courses = availableCourses;
+        officialId.value = course?.official_course_id ?? "";
         customTitle = course?.title ?? "";
         title.value = customTitle;
-        search.value = "";
-        renderOptions();
+        displayValue = officialId.value ? customTitle : "";
+        custom.hidden = Boolean(officialId.value);
+        title.required = !officialId.value;
+        close();
       },
       focus() { search.focus(); },
     };
@@ -347,6 +434,7 @@
     if (savingMine) return;
     const session = token;
     savingMine = true;
+    for (const button of mineList.querySelectorAll('.suite-action--edit')) button.disabled = true;
     const submit = mineForm.querySelector('[type="submit"]');
     submit.disabled = true;
     mineStatus.textContent = "儲存中…";
@@ -359,6 +447,7 @@
       if (token === session) mineStatus.textContent = error.message;
     } finally {
       savingMine = false;
+      for (const button of mineList.querySelectorAll('.suite-action--edit')) button.disabled = false;
       submit.disabled = false;
     }
   }
