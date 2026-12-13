@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>空間／物品預約借用系統｜1151 SE 專題</title>
+  <link rel="stylesheet" href="/static/styles.css">
+  <link rel="stylesheet" href="/static/suite.css">
+</head>
+<body class="se-suite">
+  <header class="suite-header" data-suite-header="/ui"></header>
+
+  <main class="container">
+    <h1 class="suite-page-title">空間與物品預約</h1>
+    <div id="toast-banner" class="toast hidden" role="alert"></div>
+
+    <section id="auth-section" data-suite-guest="登入後即可預約教室與物品。"></section>
+
+    <!-- 主操作介面 -->
+    <section id="app-section" class="hidden">
+      <nav class="main-nav" aria-label="功能選單">
+        <button type="button" class="nav-btn active" data-panel="panel-schedule">每週借用與申請</button>
+        <button type="button" class="nav-btn" data-panel="panel-my">我的借用紀錄</button>
+        <button type="button" id="admin-nav-btn" class="nav-btn hidden" data-panel="panel-admin">管理員作業中心</button>
+      </nav>
+
+      <!-- Panel 1: 每週借用狀況 + 新增預約 -->
+      <div id="panel-schedule" class="panel">
+        <div class="grid-two-col">
+          <section class="card">
+            <div class="section-header">
+              <div>
+                <h2>教室每週借用狀況</h2>
+                <p class="hint">僅顯示已核准時段（週一至週日），不含其他申請人私人資訊。</p>
+              </div>
+              <div class="room-picker-row">
+                <label class="inline-label" for="weekly-room-select">教室：</label>
+                <select id="weekly-room-select"></select>
+              </div>
+            </div>
+
+            <div class="week-toolbar">
+              <div class="btn-group">
+                <button id="prev-week-btn" type="button" class="btn btn-outline">← 前一週</button>
+                <button id="this-week-btn" type="button" class="btn btn-outline">本週</button>
+                <button id="next-week-btn" type="button" class="btn btn-outline">下一週 →</button>
+              </div>
+              <div id="week-range-label" class="week-range"></div>
+            </div>
+
+            <div id="weekly-calendar" class="weekly-grid"></div>
+          </section>
+
+          <section class="card">
+            <div class="section-header">
+              <div>
+                <h2>新增空間／物品預約</h2>
+                <p class="hint">申請送出後為「待審核」狀態，須待管理員審核通過。</p>
+              </div>
+            </div>
+
+            <form id="reservation-form" class="form-stack">
+              <label class="field">
+                <span>借用教室</span>
+                <select id="form-room-select" required></select>
+              </label>
+
+              <label class="field">
+                <span>借用日期</span>
+                <input id="form-date" type="date" required>
+              </label>
+
+              <div class="grid-time">
+                <label class="field">
+                  <span>開始時間</span>
+                  <input id="form-start-time" type="time" required value="09:00">
+                </label>
+                <label class="field">
+                  <span>結束時間</span>
+                  <input id="form-end-time" type="time" required value="11:00">
+                </label>
+              </div>
+
+              <label class="field">
+                <span>借用事由（選填）</span>
+                <input id="form-purpose" type="text" maxlength="200" placeholder="例如：軟體工程專題小組討論">
+              </label>
+
+              <div class="items-box">
+                <div class="items-box-header">
+                  <span>借用物品（可多選）</span>
+                  <button id="add-item-row-btn" type="button" class="suite-action suite-action--primary">+ 新增物品</button>
+                </div>
+                <div id="selected-items-container" class="selected-items-list"></div>
+                <p id="available-items-hint" class="hint small"></p>
+              </div>
+
+              <button type="submit" class="suite-action suite-action--primary btn-full">送出預約申請</button>
+            </form>
+          </section>
+        </div>
+      </div>
+
+      <!-- Panel 2: 我的借用紀錄 -->
+      <div id="panel-my" class="panel hidden">
+        <section class="card">
+          <div class="section-header">
+            <div>
+              <h2>我的借用紀錄</h2>
+              <p class="hint">檢視本人提出的所有預約申請、審核意見、物品與領用歸還狀態。</p>
+            </div>
+            <div class="filter-row">
+              <label class="inline-label" for="my-status-filter">狀態篩選：</label>
+              <select id="my-status-filter">
+                <option value="">全部</option>
+                <option value="pending">待審核</option>
+                <option value="approved">已通過</option>
+                <option value="rejected">已退件</option>
+              </select>
+              <button id="refresh-my-btn" type="button" class="btn btn-outline">重新整理</button>
+            </div>
+          </div>
+          <div id="my-reservations-list" class="record-list"></div>
+        </section>
+      </div>
+
+      <!-- Panel 3: 管理員作業中心 -->
+      <div id="panel-admin" class="panel hidden">
+        <div class="admin-subnav">
+          <button type="button" class="subtab-btn active" data-admin-tab="admin-pending">待審核申請</button>
+          <button type="button" class="subtab-btn" data-admin-tab="admin-checkout">領用登記</button>
+          <button type="button" class="subtab-btn" data-admin-tab="admin-return">歸還登記</button>
+          <button type="button" class="subtab-btn" data-admin-tab="admin-all">全部借用紀錄</button>
+        </div>
+
+        <section id="admin-pending" class="card admin-subpanel">
+          <div class="section-header">
+            <div>
+              <h2>待審核預約清單</h2>
+              <p class="hint">核准時系統將再次鎖定並檢查教室時段衝突與物品庫存上限。</p>
+            </div>
+            <button id="refresh-pending-btn" type="button" class="btn btn-outline">重新整理</button>
+          </div>
+          <div id="admin-pending-list" class="record-list"></div>
+        </section>
+
+        <section id="admin-checkout" class="card admin-subpanel hidden">
+          <div class="section-header">
+            <div>
+              <h2>領用登記（已核准未領用）</h2>
+              <p class="hint">確認申請人領取教室鑰匙與借用物品後，點選登記領用。</p>
+            </div>
+            <button id="refresh-checkout-btn" type="button" class="btn btn-outline">重新整理</button>
+          </div>
+          <div id="admin-checkout-list" class="record-list"></div>
+        </section>
+
+        <section id="admin-return" class="card admin-subpanel hidden">
+          <div class="section-header">
+            <div>
+              <h2>歸還登記（已領用未歸還）</h2>
+              <p class="hint">清點教室鑰匙與借用物品皆已歸還後，點選登記歸還。</p>
+            </div>
+            <button id="refresh-return-btn" type="button" class="btn btn-outline">重新整理</button>
+          </div>
+          <div id="admin-return-list" class="record-list"></div>
+        </section>
+
+        <section id="admin-all" class="card admin-subpanel hidden">
+          <div class="section-header">
+            <div>
+              <h2>全部借用紀錄查詢</h2>
+              <p class="hint">管理員可依狀態與教室篩選所有人的預約申請與借還歷程。</p>
+            </div>
+            <div class="filter-row">
+              <select id="admin-all-status-filter">
+                <option value="">全部狀態</option>
+                <option value="pending">待審核</option>
+                <option value="approved">已通過</option>
+                <option value="rejected">已退件</option>
+              </select>
+              <select id="admin-all-room-filter">
+                <option value="">全部教室</option>
+              </select>
+              <button id="refresh-all-btn" type="button" class="btn btn-outline">查詢</button>
+            </div>
+          </div>
+          <div id="admin-all-list" class="record-list"></div>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/suite-auth.js"></script>
+  <script src="/static/suite-translations.js"></script>
+  <script src="/static/suite-i18n.js"></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>
