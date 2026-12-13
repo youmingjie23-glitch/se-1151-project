@@ -24,6 +24,10 @@
   --suite-focus: var(--input-focus-outline);
 }
 
+html {
+  scrollbar-gutter: stable;
+}
+
 .se-suite {
   background: var(--suite-bg);
   color: var(--suite-ink);
