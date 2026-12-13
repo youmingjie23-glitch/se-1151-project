@@ -552,12 +552,9 @@ AACSB國際認證辦公室|AACSB Accreditation Office
 全棟疊層與樓層拉開|Stack and separate floors
 全樓層檢視|View all floors
 點選自動拉開上下層|Select to separate the surrounding floors
-空間查詢 ⌄|Space directory ⌄
-空間查詢 ✓|Space directory ✓
 快速搜尋與系統功能|Quick search and system controls
 編號／名稱即時搜尋|Search by room number or name
-左上切換系統模組|Switch modules in the shared navigation
-右上淺／深色模式|Toggle light or dark mode in the search toolbar
+淺色／深色模式|Light / dark mode
 上一個介紹|Previous guide page
 介紹分頁|Guide pages
 第 1 頁：平面圖瀏覽與切樓層|Page 1: Explore the map and switch floors

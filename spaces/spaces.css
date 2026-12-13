@@ -2298,16 +2298,8 @@ dialog h2 { margin: 0 0 0.85rem; font-size: 1.14rem; }
   border-bottom: 1px solid var(--border);
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: center;
   gap: 8px;
-}
-.g5-mod-trigger {
-  font-size: 0.66rem;
-  font-weight: 800;
-  color: var(--ink);
-  padding: 3px 7px;
-  border-radius: 6px;
-  white-space: nowrap;
 }
 .g5-search-box {
   flex: 1 1 auto;
@@ -2345,34 +2337,6 @@ dialog h2 { margin: 0 0 0.85rem; font-size: 1.14rem; }
 }
 .g5-moon, .g5-sun { position: absolute; }
 .g5-sun { opacity: 0; }
-.g5-mod-menu {
-  position: absolute;
-  left: 10px;
-  top: 40px;
-  width: 96px;
-  padding: 4px;
-  border-radius: 8px;
-  border: 1px solid var(--border);
-  background: var(--surface-elevated);
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.14);
-  display: grid;
-  gap: 2px;
-  z-index: 10;
-  opacity: 0;
-  transform: translateY(-6px) scale(0.95);
-  transform-origin: top left;
-}
-.g5-mod-item {
-  font-size: 0.6rem;
-  font-weight: 600;
-  padding: 3px 6px;
-  border-radius: 5px;
-  color: var(--ink);
-}
-.g5-mod-item.is-cur {
-  background: var(--primary-soft);
-  color: var(--primary);
-}
 .g5-search-drop {
   position: absolute;
   left: 50%;
@@ -2433,7 +2397,6 @@ dialog h2 { margin: 0 0 0.85rem; font-size: 1.14rem; }
 .guide-slide.is-active .g5-search-text { animation: g5Type 6.6s steps(3, end) infinite; }
 .guide-slide.is-active .g5-search-drop { animation: g5SearchDrop 6.6s cubic-bezier(0.22, 1, 0.36, 1) infinite; }
 .guide-slide.is-active .g5-r2 { animation: g5RoomHit 6.6s ease infinite; }
-.guide-slide.is-active .g5-mod-menu { animation: g5ModMenu 6.6s cubic-bezier(0.22, 1, 0.36, 1) infinite; }
 .guide-slide.is-active .g5-shell { animation: g5DarkFlip 6.6s ease infinite; }
 .guide-slide.is-active .g5-topbar { animation: g5TopbarDark 6.6s ease infinite; }
 .guide-slide.is-active .g5-mini-map { animation: g5MapDark 6.6s ease infinite; }
@@ -2455,11 +2418,6 @@ dialog h2 { margin: 0 0 0.85rem; font-size: 1.14rem; }
   0%, 30%   { background: var(--room-empty-classroom-bg); border-style: dashed; color: var(--muted); }
   35%, 54%  { background: var(--room-selected-bg); border: 1.5px solid var(--room-selected-border); color: var(--room-selected-text); }
   62%, 100% { background: var(--room-empty-classroom-bg); border-style: dashed; color: var(--muted); }
-}
-@keyframes g5ModMenu {
-  0%, 46%   { opacity: 0; transform: translateY(-6px) scale(0.95); }
-  52%, 68%  { opacity: 1; transform: translateY(0) scale(1); }
-  74%, 100% { opacity: 0; transform: translateY(-6px) scale(0.95); }
 }
 @keyframes g5DarkFlip {
   0%, 73%   { background: var(--bg); }
@@ -2490,9 +2448,9 @@ dialog h2 { margin: 0 0 0.85rem; font-size: 1.14rem; }
   0%, 6%    { left: 52%; top: 15%; opacity: 0; }
   12%, 22%  { left: 54%; top: 15%; opacity: 1; }
   28%, 35%  { left: 54%; top: 31%; opacity: 1; }
-  48%, 62%  { left: 16%; top: 15%; opacity: 1; }
-  74%, 86%  { left: 91%; top: 15%; opacity: 1; }
-  94%, 100% { left: 91%; top: 15%; opacity: 0; }
+  48%, 62%  { left: 54%; top: 31%; opacity: 1; }
+  74%, 86%  { left: 76%; top: 15%; opacity: 1; }
+  94%, 100% { left: 76%; top: 15%; opacity: 0; }
 }
 
 .guide-nav {
