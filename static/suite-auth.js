@@ -18,6 +18,7 @@ const suiteAuth = (() => {
   controls.classList.add("suite-auth-actions");
   controls.innerHTML = `
     <span class="suite-account" hidden></span>
+    <button class="suite-auth-button" type="button" data-review-accounts hidden>帳號審核</button>
     <span class="suite-session-pending" role="status"${checking ? "" : " hidden"}>正在確認登入狀態…</span>
     <button class="suite-auth-button" type="button" data-open-suite-login${checking ? " hidden" : ""}>登入</button>
     <button class="suite-auth-button" type="button" data-suite-logout hidden>登出</button>
@@ -49,11 +50,109 @@ const suiteAuth = (() => {
   const login = controls.querySelector("[data-open-suite-login]");
   const pending = controls.querySelector(".suite-session-pending");
 
+  const reviewButton = controls.querySelector("[data-review-accounts]");
+  const reviewDialog = document.createElement("dialog");
+  reviewDialog.className = "suite-confirm-dialog suite-review-dialog";
+  reviewDialog.setAttribute("aria-labelledby", "suite-review-title");
+  reviewDialog.innerHTML = `
+    <div class="suite-review-heading">
+      <h2 id="suite-review-title">待審帳號</h2>
+      <form method="dialog"><button class="suite-action" type="submit">關閉</button></form>
+    </div>
+    <p data-review-status role="status"></p>
+    <ul data-review-list></ul>
+  `;
+  document.body.append(reviewDialog);
+  const reviewStatus = reviewDialog.querySelector("[data-review-status]");
+  const reviewList = reviewDialog.querySelector("[data-review-list]");
+  const requestedLabels = {student: "學生", teacher: "教師"};
+  let loadingReviews = false;
+
+  async function reviewRequest(path, options = {}) {
+    const response = await fetch(path, {
+      ...options,
+      headers: {
+        Authorization: "Bearer " + sessionStorage.getItem(tokenKey),
+        "Content-Type": "application/json",
+      },
+    });
+    if (!response.ok) throw new Error();
+    return response.json();
+  }
+
+  function reviewActions(applicant, row) {
+    const actions = document.createElement("div");
+    actions.className = "suite-action-row";
+    const addAction = (label, status, asTeacher = false) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "suite-action";
+      button.textContent = label;
+      actions.append(button);
+      button.onclick = async () => {
+        const buttons = actions.querySelectorAll("button");
+        for (const control of buttons) control.disabled = true;
+        reviewStatus.textContent = "";
+        try {
+          await reviewRequest(`/admin/users/${applicant.id}/review`, {
+            method: "PATCH",
+            body: JSON.stringify({status, approve_as_teacher: asTeacher}),
+          });
+          row.remove();
+          if (!reviewList.childElementCount) reviewStatus.textContent = "目前沒有待審帳號。";
+        } catch {
+          reviewStatus.textContent = "無法完成帳號審核，請重試。";
+          for (const control of buttons) control.disabled = false;
+        }
+      };
+    };
+    addAction("核准為一般使用者", "approved");
+    if (applicant.requested_role === "teacher") addAction("核准為教師", "approved", true);
+    addAction("退件", "rejected");
+    return actions;
+  }
+
+  async function loadReviews() {
+    if (loadingReviews) return;
+    loadingReviews = true;
+    reviewList.replaceChildren();
+    reviewStatus.textContent = "載入中…";
+    try {
+      const applicants = await reviewRequest("/admin/users/pending");
+      for (const applicant of applicants) {
+        const row = document.createElement("li");
+        row.dataset.applicantId = applicant.id;
+        const name = document.createElement("strong");
+        name.textContent = applicant.username;
+        name.dataset.originalText = "";
+        const requestedRole = document.createElement("p");
+        requestedRole.textContent = requestedLabels[applicant.requested_role] ?? "未填寫";
+        const label = document.createElement("span");
+        label.textContent = "申請身分";
+        requestedRole.prepend(label, " · ");
+        row.append(name, requestedRole, reviewActions(applicant, row));
+        reviewList.append(row);
+      }
+      reviewStatus.textContent = applicants.length ? "" : "目前沒有待審帳號。";
+    } catch {
+      reviewStatus.textContent = "無法載入待審帳號。";
+    } finally {
+      loadingReviews = false;
+    }
+  }
+
+  reviewButton.addEventListener("click", () => {
+    reviewDialog.showModal();
+    loadReviews();
+  });
+
   function render(user) {
     const labels = {admin: "管理員", teacher: "教師", user: "一般使用者"};
     account.textContent = user ? `${user.username}（${labels[user.role] ?? user.role}）` : "";
     account.title = account.textContent;
     account.hidden = !user;
+    reviewButton.hidden = user?.role !== "admin";
+    if (reviewButton.hidden && reviewDialog.open) reviewDialog.close();
     pending.hidden = true;
     if (guest) guest.hidden = Boolean(user);
     login.hidden = Boolean(user);
@@ -74,10 +173,15 @@ const suiteAuth = (() => {
         <button class="suite-auth-button" type="button" aria-controls="suite-register-form" aria-expanded="false" data-register>註冊帳號</button>
       </div>
       <form id="suite-register-form" hidden>
-        <h3>註冊一般帳號</h3>
+        <h3>註冊帳號</h3>
         <p>帳號須經管理員審核通過後才能登入。</p>
         <label>帳號<input name="username" required minlength="3" maxlength="50" autocomplete="username"></label>
         <label>密碼<input name="password" type="password" required minlength="12" maxlength="128" autocomplete="new-password"></label>
+        <label>申請身分<select name="requested_role" required>
+          <option value="">選擇申請身分</option>
+          <option value="student">學生</option>
+          <option value="teacher">教師</option>
+        </select></label>
         <p class="suite-auth-error" role="alert" hidden></p>
         <button class="suite-action suite-action--primary" type="submit">送出註冊</button>
       </form>
@@ -106,6 +210,7 @@ const suiteAuth = (() => {
           body: JSON.stringify({
             username: register.elements.username.value.trim(),
             password: register.elements.password.value,
+            requested_role: register.elements.requested_role.value,
           }),
         });
         const data = await response.json();

@@ -30,13 +30,13 @@ def main():
 
     from pydantic import ValidationError
 
-    from auth import Registration, passwords
+    from auth import NewAccountCredentials, passwords
 
     password = getpass("Admin password: ")
     if password != getpass("Confirm password: "):
         parser.error("Passwords do not match.")
     try:
-        account = Registration(username=args.username, password=password)
+        account = NewAccountCredentials(username=args.username, password=password)
     except ValidationError:
         parser.error("Use a 3–50 character username and a 12–128 character password.")
 

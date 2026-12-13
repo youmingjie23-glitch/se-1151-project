@@ -507,6 +507,20 @@
   background: var(--suite-surface);
 }
 
+#suite-register-form select { width: 100%; }
+
+.se-suite .suite-review-dialog { width: min(36rem, calc(100% - 2rem)); max-height: 85vh; }
+.suite-review-heading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.suite-review-heading h2 { margin: 0; }
+.se-suite .suite-review-heading form { margin: 0; padding: 0; }
+.suite-review-dialog ul { list-style: none; padding: 0; margin: 0; }
+.suite-review-dialog li { padding: .8rem 0; border-top: 1px solid var(--suite-line); overflow-wrap: anywhere; }
+.suite-review-dialog li p { margin: .35rem 0; }
+
+@media (max-width: 640px) {
+  .suite-header [data-suite-auth] { flex-wrap: wrap; }
+}
+
 .suite-login-dialog .suite-auth-actions {
   justify-content: flex-end;
 }

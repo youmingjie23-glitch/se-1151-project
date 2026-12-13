@@ -505,6 +505,17 @@ AACSB國際認證辦公室|AACSB Accreditation Office
 找不到符合的課程|No matching courses
 輸入課號或課名|Enter a course code or title
 自訂課名|Custom course title
+申請身分|Requested role
+選擇申請身分|Select a requested role
+學生|Student
+未填寫|Not specified
+帳號審核|Account review
+待審帳號|Pending accounts
+核准為一般使用者|Approve as regular user
+核准為教師|Approve as teacher
+目前沒有待審帳號。|There are no pending accounts.
+無法完成帳號審核，請重試。|Could not complete the account review. Try again.
+無法載入待審帳號。|Could not load pending accounts.
 語言|Language
 校方照片來源|University photo source
 360° 測試圖|360° test image

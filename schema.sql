@@ -9,6 +9,11 @@ CREATE TABLE IF NOT EXISTS users (
     reviewed_by bigint REFERENCES users (id)
 );
 
+-- Existing accounts keep their role and have no recorded application role.
+ALTER TABLE users
+    ADD COLUMN IF NOT EXISTS requested_role text
+    CHECK (requested_role IN ('student', 'teacher'));
+
 -- Replace the original users_role_check on previously initialized databases.
 ALTER TABLE users
     DROP CONSTRAINT IF EXISTS users_role_check,
