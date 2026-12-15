@@ -563,6 +563,8 @@ AACSB國際認證辦公室|AACSB Accreditation Office
 所有內建設備|All built-in equipment
 清除篩選|Clear filters
 符合條件的空間|Matching spaces
+全部空間|All spaces
+沒有符合條件的空間|No spaces match the filters
 沒有符合條件的空間。|No spaces match the filters.
 設備尚未登錄|Equipment not listed
 投影機|Projector

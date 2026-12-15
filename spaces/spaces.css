@@ -2705,7 +2705,17 @@ dialog h2 { margin: 0 0 0.85rem; font-size: 1.14rem; }
 .space-filters { display: flex; flex-wrap: wrap; align-items: end; gap: .65rem; }
 .space-filters label { display: grid; gap: .2rem; font-size: .85rem; color: var(--muted); }
 .space-filters select { max-width: 14rem; min-height: 40px; padding: .35rem; }
-#space-filter-status { margin: 0; color: var(--muted); }
+#space-filter-status {
+  margin: 0 0 .85rem;
+  color: var(--ink);
+  text-align: start;
+}
+#space-filter-status strong {
+  margin-inline-start: .2rem;
+  color: var(--primary);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
 #space-filter-status:empty { display: none; }
 @media (max-width: 640px) {
   .space-filters { width: 100%; }

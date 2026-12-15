@@ -1724,10 +1724,16 @@ function applySpaceFilters(moveToResult = true) {
     }
   }
   const status = $("#space-filter-status");
-  suiteI18n.clearLocalized(status);
-  status.textContent = "";
-  if (activeSpaceMatches) suiteI18n.localized(status, () =>
-    suiteI18n.text("符合條件的空間") + " " + activeSpaceMatches.size);
+  const count = activeSpaceMatches?.size ?? new Set(floorMaps.flatMap(floor => floor.slots.map(slot => slot.code))).size;
+  if (count === 0) {
+    status.textContent = "沒有符合條件的空間";
+  } else {
+    const label = document.createElement("span");
+    const total = document.createElement("strong");
+    label.textContent = activeSpaceMatches ? "符合條件的空間" : "全部空間";
+    total.textContent = count;
+    status.replaceChildren(label, " ", total);
+  }
   renderAll();
 }
 

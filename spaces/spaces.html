@@ -15,11 +15,11 @@
       }
     }
   </script>
-  <link rel="stylesheet" href="/spaces/spaces.css?v=23">
+  <link rel="stylesheet" href="/spaces/spaces.css?v=24">
   <script defer src="/static/suite-auth.js"></script>
   <script defer src="/static/suite-translations.js"></script>
   <script defer src="/static/suite-i18n.js"></script>
-  <script defer src="/spaces/spaces.js?v=25"></script>
+  <script defer src="/spaces/spaces.js?v=26"></script>
   <link rel="stylesheet" href="/static/suite.css">
 </head>
 <body class="se-suite">
@@ -50,10 +50,10 @@
       <div class="space-filters">
         <label>空間類型<select id="space-type-filter"></select></label>
         <label>內建設備<select id="space-equipment-filter"></select></label>
-        <button id="clear-space-filters" type="button" class="suite-action">清除篩選</button>
+        <button id="clear-space-filters" type="button" class="suite-action suite-action--delete">清除篩選</button>
       </div>
-      <p id="space-filter-status" role="status"></p>
     </div>
+    <p id="space-filter-status" role="status" aria-atomic="true"></p>
     <div id="workspace" class="workspace">
       <section class="panel" aria-label="管院向量樓層平面圖與空間清單">
         <div class="panel-header" style="margin-bottom: 0.65rem;">
