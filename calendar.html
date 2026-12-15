@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="zh-Hant">
 <head>
+  <script src="/static/suite-theme.js"></script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>課程週日曆</title>
@@ -72,6 +73,20 @@
       .calendar { grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); }
       .day { min-height: 7rem; }
     }
+    [data-theme="dark"] :is(form, .course-picker-field, .course-picker-options, .day, .mine, .all-schedules, .conflicts, button:not(.suite-action):not(.suite-auth-button):not(.primary)) {
+      background: var(--suite-surface);
+      color: var(--suite-ink);
+      border-color: var(--suite-line);
+    }
+    [data-theme="dark"] .course-picker-field input[type="search"] { background: transparent; }
+    [data-theme="dark"] :is(.day h3, .course, .slot.active, .course-picker-options button:hover,
+                            .course-picker-options button:focus-visible, .course-picker-options button[aria-current="true"]) {
+      background: var(--suite-soft);
+      color: var(--suite-ink);
+    }
+    [data-theme="dark"] :is(.course p, .slot, #status, #login-status) { color: var(--suite-muted); }
+    [data-theme="dark"] .slot { border-color: var(--suite-line); }
+    [data-theme="dark"] :is(#move-status, .course .conflict-badge) { color: var(--suite-danger-ink); }
   </style>
   <link rel="stylesheet" href="/static/suite.css">
 </head>

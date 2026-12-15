@@ -557,6 +557,17 @@ AACSB國際認證辦公室|AACSB Accreditation Office
 目前沒有待審帳號。|There are no pending accounts.
 無法完成帳號審核，請重試。|Could not complete the account review. Try again.
 無法載入待審帳號。|Could not load pending accounts.
+深色模式|Dark mode
+所有空間類型|All space types
+內建設備|Built-in equipment
+所有內建設備|All built-in equipment
+清除篩選|Clear filters
+符合條件的空間|Matching spaces
+沒有符合條件的空間。|No spaces match the filters.
+設備尚未登錄|Equipment not listed
+投影機|Projector
+白板|Whiteboard
+冷氣|Air conditioning
 語言|Language
 校方照片來源|University photo source
 360° 測試圖|360° test image
@@ -606,7 +617,7 @@ AACSB國際認證辦公室|AACSB Accreditation Office
 點選自動拉開上下層|Select to separate the surrounding floors
 快速搜尋與系統功能|Quick search and system controls
 編號／名稱即時搜尋|Search by room number or name
-淺色／深色模式|Light / dark mode
+頁首切換淺色／深色模式|Switch light or dark mode in the header
 上一個介紹|Previous guide page
 介紹分頁|Guide pages
 第 1 頁：平面圖瀏覽與切樓層|Page 1: Explore the map and switch floors

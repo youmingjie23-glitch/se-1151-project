@@ -13,15 +13,19 @@
 }
 
 :root[data-theme="dark"] {
-  --suite-bg: var(--bg);
-  --suite-surface: var(--surface);
-  --suite-ink: var(--ink);
-  --suite-muted: var(--muted);
-  --suite-line: var(--border);
-  --suite-primary: var(--primary);
-  --suite-hover: var(--primary-hover);
-  --suite-soft: var(--primary-soft);
-  --suite-focus: var(--input-focus-outline);
+  color-scheme: dark;
+  --suite-bg: #10151e;
+  --suite-surface: #161d29;
+  --suite-ink: #e4edf6;
+  --suite-muted: #a9b9c9;
+  --suite-line: #526278;
+  --suite-primary: #20756b;
+  --suite-hover: #1a655c;
+  --suite-soft: #203b41;
+  --suite-focus: #70d7c8;
+  --suite-link: #8de4d5;
+  --suite-input: #111924;
+  --suite-danger-ink: #ffb1ad;
 }
 
 .se-suite {
@@ -246,6 +250,44 @@
   background: var(--suite-surface);
   color: var(--suite-ink);
   cursor: pointer;
+}
+
+html[data-theme="dark"] :is(.suite-nav a:is(:hover, [aria-current="page"]), .suite-auth-button:not(.suite-auth-primary)) {
+  color: var(--suite-link);
+}
+html[data-theme="dark"] .se-suite :is(input:not([type="checkbox"], [type="radio"]), select, textarea) {
+  background-color: var(--suite-input);
+  color: var(--suite-ink);
+  border-color: var(--suite-line);
+}
+html[data-theme="dark"] .se-suite input::placeholder { color: var(--suite-muted); }
+html[data-theme="dark"] .se-suite .suite-action {
+  --action-text: var(--suite-ink);
+  --action-border: var(--suite-line);
+  --action-bg: #222e3d;
+  --action-hover: #304257;
+}
+html[data-theme="dark"] .se-suite .suite-action--primary {
+  --action-bg: var(--suite-primary);
+  --action-hover: var(--suite-hover);
+  --action-text: white;
+}
+html[data-theme="dark"] .se-suite .suite-action--edit {
+  --action-text: #bddbff;
+  --action-border: #7da7d9;
+}
+html[data-theme="dark"] .se-suite :is(.suite-action--delete, .suite-action--confirm-delete) {
+  --action-text: #ffd3d0;
+  --action-border: #d88685;
+  --action-bg: #542a36;
+  --action-hover: #693540;
+}
+html[data-theme="dark"] .se-suite .suite-auth-error { color: var(--suite-danger-ink); }
+#btn-theme-toggle {
+  padding-inline: .6rem;
+  min-width: 40px;
+  font-size: 1.2rem;
+  line-height: 1;
 }
 
 .se-suite .grid-two-col {

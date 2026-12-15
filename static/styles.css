@@ -440,3 +440,23 @@ textarea:focus {
 @media (max-width: 640px) {
   .inventory-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+:root[data-theme="dark"] {
+  --success: #83eac1; --success-bg: #17372f;
+  --danger: #ffb7b4; --danger-bg: #412630;
+  --warning: #fbd49d; --warning-bg: #392c21;
+  --info: #acdfff; --info-bg: #233346;
+}
+[data-theme="dark"] :is(.day-col, .items-box, .record-card, .slot-card, .auth-card) {
+  background: var(--suite-surface);
+  border-color: var(--suite-line);
+  color: var(--suite-ink);
+}
+[data-theme="dark"] .record-items { background: var(--suite-soft); color: var(--suite-ink); }
+[data-theme="dark"] .slot-card.mine { background: var(--suite-soft); }
+[data-theme="dark"] :is(.btn-outline, .filter-row select) {
+  color: var(--suite-ink);
+  background: var(--suite-surface);
+  border-color: var(--suite-line);
+}
+[data-theme="dark"] .btn-outline:hover:not(:disabled) { background: var(--suite-soft); }

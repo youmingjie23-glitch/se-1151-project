@@ -17,6 +17,9 @@ const suiteAuth = (() => {
   const controls = document.querySelector("[data-suite-auth]");
   controls.classList.add("suite-auth-actions");
   controls.innerHTML = `
+    <button id="btn-theme-toggle" class="suite-auth-button" type="button" aria-label="深色模式" aria-pressed="false">
+      <span aria-hidden="true">☾</span>
+    </button>
     <span class="suite-account" hidden></span>
     <button class="suite-auth-button" type="button" data-review-accounts hidden>帳號審核</button>
     <span class="suite-session-pending" role="status"${checking ? "" : " hidden"}>正在確認登入狀態…</span>
@@ -24,6 +27,16 @@ const suiteAuth = (() => {
     <button class="suite-auth-button" type="button" data-suite-logout hidden>登出</button>
     <span class="suite-auth-error" role="status" hidden></span>
   `;
+
+  const themeToggle = controls.querySelector("#btn-theme-toggle");
+  const syncThemeToggle = () => {
+    const dark = suiteTheme.current() === "dark";
+    themeToggle.setAttribute("aria-pressed", String(dark));
+    themeToggle.firstElementChild.textContent = dark ? "☀" : "☾";
+  };
+  themeToggle.addEventListener("click", () => suiteTheme.toggle());
+  document.addEventListener("suite-theme-change", syncThemeToggle);
+  syncThemeToggle();
 
   const dialog = document.createElement("dialog");
   dialog.className = "suite-login-dialog";

@@ -658,8 +658,9 @@ function renderAllFloorsHeader() {
   let total = 0;
   let filled = 0;
   for (const fm of floorMaps) {
-    total += fm.slots.length;
     for (const slot of fm.slots) {
+      if (!spaceMatches(slot)) continue;
+      total++;
       if (getRoomForSlot(slot)) filled++;
     }
   }
@@ -720,7 +721,8 @@ async function loadData() {
       roomByCode.set(r.code, r);
       roomByCode.set(normalizeCode(r.code), r);
     }
-    renderAll();
+    populateSpaceFilters();
+    applySpaceFilters(false);
   } catch (err) {
     listStatus.textContent = "載入失敗：" + err.message;
   }
@@ -819,6 +821,7 @@ function renderFloorPlan() {
   let emptyCount = 0;
 
   for (const slot of fm.slots) {
+    if (!spaceMatches(slot)) continue;
     const room = getRoomForSlot(slot);
     if (room) filledCount++; else emptyCount++;
 
@@ -835,6 +838,7 @@ function renderFloorPlan() {
         selectedSlotCode === slot.code ? "is-selected" : "",
       ].filter(Boolean).join(" "),
       role: "button",
+      "data-room-code": slot.code,
       tabindex: "0",
     });
 
@@ -932,7 +936,7 @@ function renderFloorPlan() {
     floorSvg.append(g);
   }
 
-  mapCount.textContent = `${fm.floor} 共 ${fm.slots.length} 間固定空間｜有資料 ${filledCount} 間・無資料 ${emptyCount} 間`;
+  mapCount.textContent = `${fm.floor} 共 ${filledCount + emptyCount} 間固定空間｜有資料 ${filledCount} 間・無資料 ${emptyCount} 間`;
   applyViewBox();
 }
 
@@ -956,10 +960,11 @@ function renderRoomList() {
 
   for (const fm of floorMaps) {
     for (const slot of fm.slots) {
+      if (!spaceMatches(slot)) continue;
       const room = getRoomForSlot(slot);
       if (room) {
         filledEntries.push({ floor: fm.floor, slot, room });
-      } else if (fm.floor === activeFloor) {
+      } else if (fm.floor === activeFloor || activeSpaceMatches !== null) {
         emptyOnFloorEntries.push({ floor: fm.floor, slot, room: null });
       }
     }
@@ -974,7 +979,7 @@ function renderRoomList() {
   roomGrid.replaceChildren();
 
   if (!entries.length) {
-    listStatus.textContent = listTab === "filled"
+    listStatus.textContent = activeSpaceMatches !== null ? "沒有符合條件的空間。" : listTab === "filled"
       ? "目前尚無已建檔的教室資料，管理員登入後可直接點選上方平面圖新增。"
       : `${activeFloor} 的所有空間都已有資料。`;
     return;
@@ -1350,7 +1355,7 @@ function renderDetail() {
 
   const eqBox = $("#detail-equipment");
   eqBox.replaceChildren();
-  const items = (room.equipment || "").split(/[、,，/]/).map(s => s.trim()).filter(Boolean);
+  const items = equipmentEntries(room);
   if (items.length) {
     for (const eq of items) {
       const chip = document.createElement("span");
@@ -1359,7 +1364,7 @@ function renderDetail() {
       eqBox.append(chip);
     }
   } else {
-    eqBox.textContent = "尚未填寫設備資訊";
+    eqBox.textContent = "設備尚未登錄";
   }
 
   const description = $("#detail-description");
@@ -1382,8 +1387,9 @@ function renderAll() {
 }
 
 document.addEventListener("suite-language-change", () => {
-  renderAll();
-  renderSearchDropdown();
+  populateSpaceFilters();
+  applySpaceFilters(false);
+  if (!roomSearchResults.hidden) renderSearchDropdown();
 });
 
 floorTabs.addEventListener("click", (e) => {
@@ -1656,7 +1662,74 @@ const roomSearchResults = $("#room-search-results");
 const btnSearchClear = $("#btn-search-clear");
 let searchMatches = [];
 let searchActiveIdx = -1;
-let searchCompleted = false;
+const spaceTypeFilter = $("#space-type-filter");
+const spaceEquipmentFilter = $("#space-equipment-filter");
+let activeSpaceMatches = null;
+const equipmentCategories = [
+  [/投影機|單槍|projector/i, "投影機"],
+  [/白板|whiteboard/i, "白板"],
+  [/冷氣|空調|air condition/i, "冷氣"],
+];
+
+function equipmentEntries(room) {
+  return (room?.equipment || "").split(/[、,，;；/\n]+/).map(value => value.trim()).filter(Boolean);
+}
+
+function equipmentOptions(room) {
+  return equipmentEntries(room).map(label => equipmentCategories.find(([pattern]) => pattern.test(label))?.[1] ?? label);
+}
+
+function populateSpaceFilters() {
+  const types = new Set(), equipment = new Set();
+  for (const floor of floorMaps) for (const slot of floor.slots) {
+    const room = getRoomForSlot(slot);
+    const kind = room?.room_type || slot.default_type;
+    if (kind) types.add(kind);
+    for (const feature of equipmentOptions(room)) equipment.add(feature);
+  }
+  for (const [select, values, empty] of [
+    [spaceTypeFilter, types, "所有空間類型"],
+    [spaceEquipmentFilter, equipment, "所有內建設備"],
+  ]) {
+    const previous = select.value;
+    select.replaceChildren(new Option(empty, ""));
+    for (const value of [...values].sort((a, b) => a.localeCompare(b, "zh-Hant"))) {
+      select.add(suiteI18n.localized(new Option("", value), () => suiteI18n.text(value)));
+    }
+    select.value = values.has(previous) ? previous : "";
+  }
+}
+
+function spaceMatches(slot) {
+  return activeSpaceMatches === null || activeSpaceMatches.has(slot.code);
+}
+
+function applySpaceFilters(moveToResult = true) {
+  const query = roomSearchInput.value.trim();
+  const type = spaceTypeFilter.value;
+  const equipment = spaceEquipmentFilter.value;
+  activeSpaceMatches = query || type || equipment ? new Set() : null;
+  if (activeSpaceMatches) {
+    for (const floor of floorMaps) for (const slot of floor.slots) {
+      const room = getRoomForSlot(slot);
+      if (type && (room?.room_type || slot.default_type) !== type) continue;
+      if (equipment && !equipmentOptions(room).includes(equipment)) continue;
+      if (query && !scoreSearchEntry(floor.floor, slot, room, query)) continue;
+      activeSpaceMatches.add(slot.code);
+    }
+    if (selectedSlotCode && !activeSpaceMatches.has(selectedSlotCode)) selectedSlotCode = null;
+    if (moveToResult && !getFloorMap(activeFloor)?.slots.some(spaceMatches)) {
+      const matchingFloor = floorMaps.find(floor => floor.slots.some(spaceMatches));
+      if (matchingFloor) setActiveFloor(matchingFloor.floor, false);
+    }
+  }
+  const status = $("#space-filter-status");
+  suiteI18n.clearLocalized(status);
+  status.textContent = "";
+  if (activeSpaceMatches) suiteI18n.localized(status, () =>
+    suiteI18n.text("符合條件的空間") + " " + activeSpaceMatches.size);
+  renderAll();
+}
 
 function scoreSearchEntry(floor, slot, room, rawQuery) {
   const q = rawQuery.trim().toLowerCase();
@@ -1664,8 +1737,9 @@ function scoreSearchEntry(floor, slot, room, rawQuery) {
   const code = slot.code.toLowerCase();
   const displayName = (room ? `${room.name} ${suiteI18n.name("room", room)}` : `${slot.code} ${slot.label} ${slotDisplayName(slot)}`).toLowerCase();
   const label = slot.label.toLowerCase();
-  const roomType = (room ? room.room_type : slot.default_type).toLowerCase();
-  const equip = (room?.equipment || "").toLowerCase();
+  const type = room?.room_type || slot.default_type || "";
+  const roomType = (type + " " + suiteI18n.text(type)).toLowerCase();
+  const equip = [...equipmentEntries(room), ...equipmentOptions(room).map(suiteI18n.text)].join(" ").toLowerCase();
   const floorLower = floor.toLowerCase();
 
   if (code === q || code === qNoPrefix) return 100;
@@ -1687,6 +1761,7 @@ function findRoomSuggestions(query) {
   for (const fm of floorMaps) {
     for (const slot of fm.slots) {
       const room = getRoomForSlot(slot);
+      if (!spaceMatches(slot)) continue;
       const score = scoreSearchEntry(fm.floor, slot, room, q);
       if (score > 0) {
         results.push({ floor: fm.floor, slot, room, score });
@@ -1782,9 +1857,7 @@ function updateSearchHighlight() {
 }
 
 function selectSearchedRoom(floor, slot, room) {
-  roomSearchInput.value = room ? room.name : `${slot.code} ${slot.label}`;
-  btnSearchClear.hidden = false;
-  searchCompleted = true;
+  btnSearchClear.hidden = !roomSearchInput.value.trim();
   closeSearchDropdown();
   roomSearchInput.blur();
 
@@ -1815,19 +1888,20 @@ function selectSearchedRoom(floor, slot, room) {
 }
 
 roomSearchInput.addEventListener("input", () => {
-  searchCompleted = false;
+  applySpaceFilters();
   renderSearchDropdown();
 });
 roomSearchInput.addEventListener("focus", () => {
-  if (searchCompleted) {
-    searchCompleted = false;
-    roomSearchInput.value = "";
-    btnSearchClear.hidden = true;
-    searchMatches = [];
-    closeSearchDropdown();
-    return;
-  }
   if (roomSearchInput.value.trim()) renderSearchDropdown();
+});
+for (const select of [spaceTypeFilter, spaceEquipmentFilter]) {
+  select.addEventListener("change", () => { applySpaceFilters(); closeSearchDropdown(); });
+}
+$("#clear-space-filters").addEventListener("click", () => {
+  roomSearchInput.value = spaceTypeFilter.value = spaceEquipmentFilter.value = "";
+  btnSearchClear.hidden = true;
+  closeSearchDropdown();
+  applySpaceFilters();
 });
 
 roomSearchInput.addEventListener("keydown", (e) => {
@@ -1859,6 +1933,7 @@ btnSearchClear.addEventListener("click", () => {
   roomSearchInput.value = "";
   btnSearchClear.hidden = true;
   closeSearchDropdown();
+  applySpaceFilters();
   roomSearchInput.focus();
 });
 
@@ -1866,29 +1941,7 @@ document.addEventListener("click", (e) => {
   if (!roomSearchBox.contains(e.target)) closeSearchDropdown();
 });
 
-// Light / Dark theme toggle
-const THEME_KEY = "se1151_theme";
-const btnThemeToggle = $("#btn-theme-toggle");
-
-function getCurrentTheme() {
-  return document.documentElement.dataset.theme === "dark" ? "dark" : "light";
-}
-
-function applyTheme(theme, persist = false) {
-  const normalized = theme === "dark" ? "dark" : "light";
-  document.documentElement.dataset.theme = normalized;
-  if (persist) {
-    try { localStorage.setItem(THEME_KEY, normalized); } catch {}
-  }
-  if (btnThemeToggle) {
-    const isDark = normalized === "dark";
-    const label = isDark ? "切換至淺色模式" : "切換至深色模式";
-    btnThemeToggle.setAttribute("aria-label", label);
-    btnThemeToggle.setAttribute("title", label);
-    btnThemeToggle.setAttribute("aria-pressed", String(isDark));
-  }
-  viewer3d?.setTheme(normalized);
-}
+document.addEventListener("suite-theme-change", () => viewer3d?.setTheme(suiteTheme.current()));
 
 // 2D / 3D Floor Map Mode Toggle (lazy-loads Three.js only when user enters 3D)
 function sync3DToolbarUI() {
@@ -1904,7 +1957,7 @@ function sync3DToolbarUI() {
 async function ensure3DViewer() {
   if (viewer3d) return viewer3d;
   if (!floorMaps.length) return null;
-  const mod = await import("/spaces/spaces3d.js?v=9");
+  const mod = await import("/spaces/spaces3d.js?v=10");
   viewer3d = mod.createFloorMap3DViewer({
     stageEl: map3DStage,
     tooltipEl: map3DTooltip,
@@ -1913,7 +1966,8 @@ async function ensure3DViewer() {
     getRoomForSlot,
     getRoomName: (slot, room) => room ? suiteI18n.name("room", room) : slotDisplayName(slot),
     translate: suiteI18n.text,
-    getTheme: getCurrentTheme,
+    getTheme: suiteTheme.current,
+    matchesSlot: spaceMatches,
     onRoomClick(floor, slot) {
       if (!(viewer3dState.viewMode === "stack" && viewer3dState.stackShowAll) && floor !== activeFloor) {
         activeFloor = floor;
@@ -1943,9 +1997,9 @@ async function ensure3DViewer() {
           const fm = getFloorMap(activeFloor);
           if (fm) {
             renderFloorHeading(fm);
-            let filled = 0;
-            for (const s of fm.slots) if (getRoomForSlot(s)) filled++;
-            mapCount.textContent = `${fm.floor} 共 ${fm.slots.length} 間固定空間｜有資料 ${filled} 間・無資料 ${fm.slots.length - filled} 間`;
+            const visibleSlots = fm.slots.filter(spaceMatches);
+            const filled = visibleSlots.filter(getRoomForSlot).length;
+            mapCount.textContent = `${fm.floor} 共 ${visibleSlots.length} 間固定空間｜有資料 ${filled} 間・無資料 ${visibleSlots.length - filled} 間`;
           }
         }
       }
@@ -1980,7 +2034,7 @@ async function setMapMode(nextMode) {
 
       const focused = selectedSlotCode ? findSlotByCode(selectedSlotCode) : null;
       const keepFocus = Boolean(focused && focused.floor === activeFloor);
-      v.setTheme(getCurrentTheme());
+      v.setTheme(suiteTheme.current());
       v.refreshData();
       v.enterFrom2D(activeFloor, {
         focusSlotCode: keepFocus ? focused.slot.code : null,
@@ -2050,24 +2104,6 @@ if (btn3DTop) btn3DTop.addEventListener("click", () => viewer3d?.setPresetView("
 if (btn3DFront) btn3DFront.addEventListener("click", () => viewer3d?.setPresetView("front"));
 if (btn3DShadows) btn3DShadows.addEventListener("click", () => viewer3d?.setShadowsEnabled(!viewer3dState.shadowsEnabled));
 
-if (btnThemeToggle) {
-  btnThemeToggle.addEventListener("click", () => {
-    applyTheme(getCurrentTheme() === "dark" ? "light" : "dark", true);
-  });
-}
-
-if (window.matchMedia) {
-  const darkMedia = window.matchMedia("(prefers-color-scheme: dark)");
-  darkMedia.addEventListener("change", (e) => {
-    try {
-      const saved = localStorage.getItem(THEME_KEY);
-      if (saved === "dark" || saved === "light") return;
-    } catch {}
-    applyTheme(e.matches ? "dark" : "light", false);
-  });
-}
-
-// System usage guide onboarding modal
 const GUIDE_HIDE_KEY = "se1151_hide_guide";
 const guideDialog = $("#guide-dialog");
 const btnCloseGuide = $("#btn-close-guide");
@@ -2155,7 +2191,6 @@ if (guideDialog) {
 
 // Init
 window.addEventListener("DOMContentLoaded", async () => {
-  applyTheme(getCurrentTheme(), false);
   await Promise.all([checkSession(), loadSchoolPhotos()]);
   await loadData();
   if (!isGuideHidden() && !document.querySelector("dialog[open]")) {
