@@ -422,3 +422,21 @@ textarea:focus {
   flex: 1;
   min-width: 200px;
 }
+
+.room-equipment { padding: .75rem; border: 1px solid var(--suite-line); border-radius: .65rem; }
+.room-equipment h3 { margin: 0 0 .35rem; font-size: 1rem; }
+.room-equipment p, .room-equipment ul { margin: 0 0 .6rem; }
+.room-equipment li small { margin-inline-start: .6rem; }
+.item-availability { grid-column: 1 / -1; }
+.item-availability:empty, #borrow-availability-status:empty { display: none; }
+.inventory-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin-block: 1rem; }
+.inventory-grid form, #inventory-required { padding: .85rem; border: 1px solid var(--suite-line); border-radius: .65rem; }
+.inventory-grid h3, #inventory-required h3 { margin: 0; }
+.inventory-table-wrap { overflow-x: auto; }
+.inventory-table { width: 100%; border-collapse: collapse; text-align: start; }
+.inventory-table :is(th, td) { padding: .55rem .65rem; text-align: start; border-bottom: 1px solid var(--suite-line); }
+#inventory-room-items li { margin-bottom: .3rem; }
+#inventory-room-items button { margin-inline-start: .65rem; }
+@media (max-width: 640px) {
+  .inventory-grid { grid-template-columns: minmax(0, 1fr); }
+}

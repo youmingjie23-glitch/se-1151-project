@@ -26,6 +26,7 @@ class FakeCursor:
 
 class FakeDatabase:
     def __init__(self):
+        self.room_required_items = []
         now = datetime.now(timezone.utc)
         self.users = {
             1: {
@@ -168,16 +169,21 @@ class FakeDatabase:
             return FakeCursor([dict(r) for r in rows])
 
         # Reservations module queries
-        if sql == "SELECT id, name, total_quantity, is_active FROM items ORDER BY id":
+        if sql == "SELECT id, name, total_quantity, is_active, dedicated_room_id FROM items ORDER BY id":
             return FakeCursor([dict(v) for v in sorted(self.items.values(), key=lambda i: i["id"])])
 
-        if sql == "SELECT id, name, total_quantity, is_active FROM items WHERE is_active = true ORDER BY id":
-            rows = [dict(v) for v in self.items.values() if v["is_active"]]
+        if sql.startswith("SELECT id, name, total_quantity, is_active FROM items WHERE is_active = true AND dedicated_room_id IS NULL"):
+            required_ids = {row["item_id"] for row in self.room_required_items}
+            rows = [
+                dict(item) for item in self.items.values()
+                if item["is_active"] and item.get("dedicated_room_id") is None
+                and item["id"] not in required_ids
+            ]
             rows.sort(key=lambda i: i["id"])
             return FakeCursor(rows)
 
         if sql.startswith("INSERT INTO items"):
-            name, total_quantity, is_active = params
+            name, total_quantity, is_active, dedicated_room_id = params
             if any(it["name"] == name for it in self.items.values()):
                 return FakeCursor([])
             new_id = self._seq["items"]
@@ -187,9 +193,20 @@ class FakeDatabase:
                 "name": name,
                 "total_quantity": total_quantity,
                 "is_active": is_active,
+                "dedicated_room_id": dedicated_room_id,
             }
             self.items[new_id] = item
             return FakeCursor([dict(item)])
+
+        if sql.startswith("INSERT INTO item_stock_changes"):
+            return FakeCursor([])
+
+        if sql.startswith("SELECT item_id, room_id, quantity FROM room_required_items"):
+            room_id, item_ids = params
+            return FakeCursor([
+                row for row in self.room_required_items
+                if row["room_id"] == room_id or row["item_id"] in item_ids
+            ])
 
         if sql.startswith("SELECT id, code, name, capacity FROM rooms WHERE id = %s"):
             room = self.rooms.get(params[0])
@@ -222,7 +239,10 @@ class FakeDatabase:
             rows.sort(key=lambda r: (r["reservation_date"], r["start_time"], r["id"]))
             return FakeCursor(rows)
 
-        if sql.startswith("SELECT id, name, total_quantity, is_active FROM items WHERE id = ANY(%s)"):
+        if sql.startswith((
+            "SELECT id, name, total_quantity, is_active FROM items WHERE id = ANY(%s)",
+            "SELECT id, name, total_quantity, is_active, dedicated_room_id FROM items WHERE id = ANY(%s)",
+        )):
             wanted = set(params[0])
             rows = [dict(v) for k, v in self.items.items() if k in wanted]
             rows.sort(key=lambda i: i["id"])
@@ -698,6 +718,25 @@ class ReservationsTestCase(unittest.TestCase):
             self.alice_token, items=[{"item_id": 1, "quantity": 99}]
         )
         self.assertEqual(code, 409)
+
+    def test_required_equipment_is_added_server_side_and_cannot_be_added_to_other_rooms(self):
+        self.db.items[2]["dedicated_room_id"] = 1
+        self.db.room_required_items.append({"room_id": 1, "item_id": 2, "quantity": 1})
+
+        status, items, _, _ = self.request("GET", "/reservations/items", token=self.alice_token)
+        self.assertEqual(status, 200)
+        self.assertEqual({item["id"] for item in items}, {1})
+
+        status, reservation, _, _ = self._create_reservation(
+            self.alice_token, items=[{"item_id": 1, "quantity": 2}]
+        )
+        self.assertEqual(status, 201)
+        self.assertEqual({(item["item_id"], item["quantity"]) for item in reservation["items"]}, {(1, 2), (2, 1)})
+
+        status, _, _, _ = self._create_reservation(
+            self.alice_token, room_id=2, items=[{"item_id": 2, "quantity": 1}]
+        )
+        self.assertEqual(status, 400)
 
     def test_room_overlap_and_adjacent_slots_approval(self):
         _, r1, _, _ = self._create_reservation(

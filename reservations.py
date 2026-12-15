@@ -5,7 +5,7 @@ from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, HTTPException, Path, Query
 from psycopg import errors as pg_errors
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
 
 from auth import Admin, CurrentUser, Room
 from db import connect
@@ -14,6 +14,7 @@ router = APIRouter(prefix="/reservations", tags=["Reservations"])
 
 ReservationId = Annotated[int, Path(gt=0, le=2**63 - 1)]
 TAIPEI_TZ = ZoneInfo("Asia/Taipei")
+StockReason = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
 
 
 def today_taipei() -> date:
@@ -26,6 +27,8 @@ class ItemCreate(BaseModel):
     name: str = Field(min_length=1, max_length=100)
     total_quantity: int = Field(ge=0, le=100000)
     is_active: bool = True
+    dedicated_room_id: int | None = Field(default=None, gt=0, le=2**63 - 1)
+    reason: StockReason = "Initial stock"
 
     @field_validator("name")
     @classmethod
@@ -41,6 +44,7 @@ class ItemOut(BaseModel):
     name: str
     total_quantity: int
     is_active: bool
+    dedicated_room_id: int | None = None
 
 
 class ReservationItemInput(BaseModel):
@@ -271,28 +275,188 @@ def list_items(
     with connect() as db:
         if include_inactive:
             return db.execute(
-                "SELECT id, name, total_quantity, is_active FROM items ORDER BY id"
+                "SELECT id, name, total_quantity, is_active, dedicated_room_id FROM items ORDER BY id"
             ).fetchall()
         return db.execute(
-            "SELECT id, name, total_quantity, is_active FROM items WHERE is_active = true ORDER BY id"
+            """
+            SELECT id, name, total_quantity, is_active FROM items
+            WHERE is_active = true AND dedicated_room_id IS NULL
+              AND NOT EXISTS (SELECT 1 FROM room_required_items WHERE item_id = items.id)
+            ORDER BY id
+            """
         ).fetchall()
 
 
 @router.post("/items", response_model=ItemOut, status_code=201)
 def create_item(payload: ItemCreate, admin: Admin):
     with connect() as db:
+        if payload.dedicated_room_id is not None:
+            _require_room(db, payload.dedicated_room_id, lock="FOR SHARE")
         row = db.execute(
             """
-            INSERT INTO items (name, total_quantity, is_active)
-            VALUES (%s, %s, %s)
+            INSERT INTO items (name, total_quantity, is_active, dedicated_room_id)
+            VALUES (%s, %s, %s, %s)
             ON CONFLICT (name) DO NOTHING
-            RETURNING id, name, total_quantity, is_active
+            RETURNING id, name, total_quantity, is_active, dedicated_room_id
             """,
-            (payload.name, payload.total_quantity, payload.is_active),
+            (payload.name, payload.total_quantity, payload.is_active, payload.dedicated_room_id),
         ).fetchone()
-    if row is None:
-        raise HTTPException(409, "物品名稱已存在")
+        if row is None:
+            raise HTTPException(409, "物品名稱已存在")
+        _record_stock_change(db, row["id"], admin.id, 0, payload.total_quantity, payload.reason)
     return row
+
+
+class StockAdjustment(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    delta: int = Field(ge=-100000, le=100000)
+    reason: StockReason
+
+
+class RequiredQuantity(BaseModel):
+    quantity: int = Field(gt=0, le=100000)
+
+
+def _require_room(db, room_id: int, lock: str = ""):
+    row = db.execute(f"SELECT id FROM rooms WHERE id = %s {lock}", (room_id,)).fetchone()
+    if row is None:
+        raise HTTPException(404, "找不到指定教室")
+
+
+def _record_stock_change(db, item_id: int, actor_id: int, before: int, after: int, reason: str):
+    db.execute(
+        """
+        INSERT INTO item_stock_changes (item_id, changed_by, previous_quantity, new_quantity, reason)
+        VALUES (%s, %s, %s, %s, %s)
+        """,
+        (item_id, actor_id, before, after, reason),
+    )
+
+
+@router.patch("/items/{item_id}/stock", response_model=ItemOut)
+def adjust_stock(item_id: ReservationId, adjustment: StockAdjustment, admin: Admin):
+    with connect() as db:
+        item = db.execute(
+            "SELECT id, name, total_quantity FROM items WHERE id = %s FOR UPDATE", (item_id,)
+        ).fetchone()
+        if item is None:
+            raise HTTPException(404, "找不到指定物品。")
+        updated_quantity = item["total_quantity"] + adjustment.delta
+        if adjustment.delta == 0 or not 0 <= updated_quantity <= 100000:
+            raise HTTPException(422, "增減量不可為零，且調整後庫存須介於 0 至 100000。")
+        updated = db.execute(
+            """
+            UPDATE items SET total_quantity = %s WHERE id = %s
+            RETURNING id, name, total_quantity, is_active, dedicated_room_id
+            """,
+            (updated_quantity, item_id),
+        ).fetchone()
+        _record_stock_change(db, item_id, admin.id, item["total_quantity"], updated_quantity, adjustment.reason)
+    return updated
+
+
+@router.get("/items/{item_id}/stock-history")
+def stock_history(item_id: ReservationId, admin: Admin):
+    with connect() as db:
+        return db.execute(
+            """
+            SELECT c.changed_at, u.username AS operator, c.previous_quantity, c.new_quantity,
+                   c.delta, c.reason
+            FROM item_stock_changes AS c JOIN users AS u ON u.id = c.changed_by
+            WHERE c.item_id = %s ORDER BY c.id DESC
+            """,
+            (item_id,),
+        ).fetchall()
+
+
+@router.get("/rooms/{room_id}/equipment")
+def room_equipment(room_id: ReservationId, account: CurrentUser):
+    with connect() as db:
+        room = db.execute("SELECT equipment FROM rooms WHERE id = %s", (room_id,)).fetchone()
+        if room is None:
+            raise HTTPException(404, "找不到指定教室")
+        required = db.execute(
+            """
+            SELECT r.item_id, r.quantity, i.name, i.is_active
+            FROM room_required_items AS r JOIN items AS i ON i.id = r.item_id
+            WHERE r.room_id = %s ORDER BY r.item_id
+            """,
+            (room_id,),
+        ).fetchall()
+    return {"equipment": room["equipment"], "required": required}
+
+
+@router.put("/rooms/{room_id}/required-items/{item_id}")
+def set_required_item(room_id: ReservationId, item_id: ReservationId, payload: RequiredQuantity, admin: Admin):
+    with connect() as db:
+        _require_room(db, room_id, lock="FOR UPDATE")
+        item = db.execute(
+            "SELECT dedicated_room_id, total_quantity, is_active FROM items WHERE id = %s FOR UPDATE",
+            (item_id,),
+        ).fetchone()
+        if item is None:
+            raise HTTPException(404, "找不到指定物品。")
+        if item["dedicated_room_id"] not in (None, room_id):
+            raise HTTPException(409, "此物品專屬於另一間教室。")
+        if not item["is_active"] or payload.quantity > item["total_quantity"]:
+            raise HTTPException(409, "物品已停用或必借數量超過庫存。")
+        row = db.execute(
+            """
+            INSERT INTO room_required_items (room_id, item_id, quantity) VALUES (%s, %s, %s)
+            ON CONFLICT (item_id) DO UPDATE SET quantity = EXCLUDED.quantity
+            WHERE room_required_items.room_id = EXCLUDED.room_id RETURNING item_id
+            """,
+            (room_id, item_id, payload.quantity),
+        ).fetchone()
+        if row is None:
+            raise HTTPException(409, "此物品專屬於另一間教室。")
+    return row
+
+
+@router.delete("/rooms/{room_id}/required-items/{item_id}", status_code=204)
+def remove_required_item(room_id: ReservationId, item_id: ReservationId, admin: Admin):
+    with connect() as db:
+        _require_room(db, room_id, lock="FOR UPDATE")
+        db.execute("DELETE FROM room_required_items WHERE room_id=%s AND item_id=%s", (room_id, item_id))
+
+
+def _item_usage(db, item_ids, on_date, start_time, end_time, exclude_id=0):
+    intervals = defaultdict(list)
+    if item_ids:
+        rows = db.execute(
+            """
+            SELECT ri.item_id, r.start_time, r.end_time, ri.quantity
+            FROM reservation_items AS ri
+            JOIN reservations AS r ON r.id = ri.reservation_id
+            WHERE r.id <> %s
+              AND r.status = 'approved'
+              AND r.returned_at IS NULL
+              AND r.reservation_date = %s
+              AND r.start_time < %s
+              AND r.end_time > %s
+              AND ri.item_id = ANY(%s)
+            """,
+            (exclude_id, on_date, end_time, start_time, item_ids),
+        ).fetchall()
+        for row in rows:
+            intervals[row["item_id"]].append((row["start_time"], row["end_time"], row["quantity"]))
+    return intervals
+
+
+@router.get("/items/availability")
+def item_availability(account: CurrentUser, on_date: date, start_time: time, end_time: time):
+    if start_time.tzinfo or end_time.tzinfo or start_time >= end_time:
+        raise HTTPException(422, "請選擇有效的本地時段。")
+    with connect() as db:
+        db.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+        items = db.execute("SELECT id, total_quantity FROM items WHERE is_active ORDER BY id").fetchall()
+        intervals = _item_usage(db, [row["id"] for row in items], on_date, start_time, end_time)
+        return [
+            {"item_id": row["id"], "available_quantity": max(
+                0, row["total_quantity"] - calculate_peak_usage(intervals[row["id"]], start_time, end_time)
+            )}
+            for row in items
+        ]
 
 
 @router.get("/weekly", response_model=WeeklyScheduleResponse)
@@ -392,28 +556,39 @@ def weekly_schedule(
 
 @router.post("", response_model=ReservationDetail, status_code=201)
 def create_reservation(payload: ReservationCreate, account: CurrentUser):
-    item_ids = [item.item_id for item in payload.items]
-    if len(item_ids) != len(set(item_ids)):
+    optional_ids = {item.item_id for item in payload.items}
+    if len(payload.items) != len(optional_ids):
         raise HTTPException(400, "借用物品清單不可重複指定同一物品")
 
     with connect() as db:
-        room = db.execute(
-            "SELECT id FROM rooms WHERE id = %s",
-            (payload.room_id,),
-        ).fetchone()
-        if room is None:
-            raise HTTPException(404, "找不到指定教室")
+        _require_room(db, payload.room_id, lock="FOR SHARE")
+        room_rules = db.execute(
+            """
+            SELECT item_id, room_id, quantity FROM room_required_items
+            WHERE room_id = %s OR item_id = ANY(%s)
+            """,
+            (payload.room_id, list(optional_ids)),
+        ).fetchall()
+        if any(row["item_id"] in optional_ids for row in room_rules):
+            raise HTTPException(400, "必借物品由系統自動帶入。")
+        requested_items = [
+            *payload.items,
+            *(ReservationItemInput(item_id=row["item_id"], quantity=row["quantity"]) for row in room_rules),
+        ]
+        item_ids = [item.item_id for item in requested_items]
 
         if item_ids:
             db_items = db.execute(
-                "SELECT id, name, total_quantity, is_active FROM items WHERE id = ANY(%s)",
+                "SELECT id, name, total_quantity, is_active, dedicated_room_id FROM items WHERE id = ANY(%s)",
                 (item_ids,),
             ).fetchall()
             items_map = {row["id"]: row for row in db_items}
-            for requested in payload.items:
+            for requested in requested_items:
                 item_row = items_map.get(requested.item_id)
                 if item_row is None:
                     raise HTTPException(404, f"找不到指定物品（ID: {requested.item_id}）")
+                if item_row.get("dedicated_room_id") is not None and requested.item_id in optional_ids:
+                    raise HTTPException(400, "教室專用物品無法另行加借。")
                 if not item_row["is_active"]:
                     raise HTTPException(400, f"物品「{item_row['name']}」目前未開放借用")
                 if requested.quantity > item_row["total_quantity"]:
@@ -447,7 +622,7 @@ def create_reservation(payload: ReservationCreate, account: CurrentUser):
         ).fetchone()
 
         reservation_id = inserted["id"]
-        for requested in payload.items:
+        for requested in requested_items:
             db.execute(
                 """
                 INSERT INTO reservation_items (reservation_id, item_id, quantity)
@@ -635,33 +810,10 @@ def review_reservation(
                 ).fetchall()
                 items_map = {row["id"]: row for row in locked_items}
 
-                overlap_rows = db.execute(
-                    """
-                    SELECT ri.item_id, r.start_time, r.end_time, ri.quantity
-                    FROM reservation_items AS ri
-                    JOIN reservations AS r ON r.id = ri.reservation_id
-                    WHERE r.id <> %s
-                      AND r.status = 'approved'
-                      AND r.returned_at IS NULL
-                      AND r.reservation_date = %s
-                      AND r.start_time < %s
-                      AND r.end_time > %s
-                      AND ri.item_id = ANY(%s)
-                    """,
-                    (
-                        reservation_id,
-                        target["reservation_date"],
-                        target["end_time"],
-                        target["start_time"],
-                        item_ids,
-                    ),
-                ).fetchall()
-
-                intervals_by_item: dict[int, list[tuple[time, time, int]]] = defaultdict(list)
-                for row in overlap_rows:
-                    intervals_by_item[row["item_id"]].append(
-                        (row["start_time"], row["end_time"], row["quantity"])
-                    )
+                intervals_by_item = _item_usage(
+                    db, item_ids, target["reservation_date"], target["start_time"],
+                    target["end_time"], exclude_id=reservation_id,
+                )
 
                 for req in requested_items:
                     item_info = items_map.get(req["item_id"])

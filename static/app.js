@@ -195,6 +195,7 @@
     if (subpanelId === "admin-checkout") loadAdminCheckout();
     if (subpanelId === "admin-return") loadAdminReturn();
     if (subpanelId === "admin-all") loadAdminAll();
+    if (subpanelId === "admin-inventory") inventory.loadAdmin();
   }
 
   async function loadInitialData() {
@@ -213,7 +214,8 @@
       el.formRoomSelect.value = requestedRoom;
     }
     renderAvailableItemsHint();
-    await Promise.all([loadWeeklySchedule(), loadMyReservations()]);
+    document.getElementById("inventory-period").elements.on_date.value = el.formDate.value;
+    await Promise.all([loadWeeklySchedule(), loadMyReservations(), inventory.loadRoom(), inventory.loadBorrowAvailability()]);
     if (state.user && state.user.role === "admin") {
       await loadAdminPending();
     }
@@ -252,15 +254,10 @@
   }
 
   function renderAvailableItemsHint() {
-    if (state.items.length === 0) {
-      suiteI18n.clearLocalized(el.availableItemsHint);
-      el.availableItemsHint.textContent = "目前尚無開放借用的物品（可先匯入 reservations_seed.sql 或由管理員建立）。";
-      el.addItemRowBtn.disabled = true;
-      return;
-    }
-    el.addItemRowBtn.disabled = false;
-    suiteI18n.localized(el.availableItemsHint, language => suiteI18n.text("可借用物品庫存：") +
-      state.items.map(it => `${suiteI18n.name("item", it, language)} × ${it.total_quantity}`).join(language === "en" ? ", " : "、"));
+    const noItems = state.items.length === 0;
+    el.addItemRowBtn.disabled = noItems;
+    el.availableItemsHint.hidden = !noItems;
+    el.availableItemsHint.textContent = noItems ? "目前尚無開放借用的物品（可先匯入 reservations_seed.sql 或由管理員建立）。" : "";
   }
 
   function addItemRow() {
@@ -274,7 +271,7 @@
     state.items.forEach((it) => {
       const opt = document.createElement("option");
       opt.value = String(it.id);
-      suiteI18n.localized(opt, language => `${suiteI18n.name("item", it, language)} (${suiteI18n.text("庫存")} ${it.total_quantity})`);
+      suiteI18n.localized(opt, language => suiteI18n.name("item", it, language));
       select.appendChild(opt);
     });
 
@@ -291,8 +288,12 @@
     removeBtn.textContent = "移除";
     removeBtn.addEventListener("click", () => row.remove());
 
-    row.append(select, qtyInput, removeBtn);
+    const availability = document.createElement("small");
+    availability.dataset.itemAvailability = "";
+    availability.className = "item-availability";
+    row.append(select, qtyInput, removeBtn, availability);
     el.selectedItemsContainer.appendChild(row);
+    inventory.paintBorrowCounts();
   }
 
   async function loadWeeklySchedule() {
@@ -592,6 +593,20 @@
     }
   }
 
+  const inventory = createBorrowingInventory(api, () => state.rooms, async () => {
+    state.items = await api("/reservations/items");
+    const supported = new Set(state.items.map(item => String(item.id)));
+    for (const row of el.selectedItemsContainer.querySelectorAll(".item-row")) {
+      const select = row.querySelector(".item-select");
+      if (!supported.has(select.value)) row.remove();
+      else for (const option of [...select.options]) {
+        if (!supported.has(option.value)) option.remove();
+      }
+    }
+    renderAvailableItemsHint();
+    await inventory.loadBorrowAvailability();
+  });
+
   // Event bindings
   document.querySelectorAll(".nav-btn").forEach((btn) => {
     btn.addEventListener("click", () => switchMainPanel(btn.dataset.panel));
@@ -603,6 +618,7 @@
 
   el.weeklyRoomSelect.addEventListener("change", () => {
     el.formRoomSelect.value = el.weeklyRoomSelect.value;
+    inventory.loadRoom();
     loadWeeklySchedule().catch((err) => showToast(err.message, "error"));
   });
 

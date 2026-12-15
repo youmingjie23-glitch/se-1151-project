@@ -110,7 +110,7 @@ const suiteTranslations = `
 借用日期|Reservation date
 借用事由（選填）|Purpose (optional)
 例如：軟體工程專題小組討論|Example: software engineering project meeting
-借用物品（可多選）|Equipment (multiple items allowed)
+加借物品（可多選）|Optional equipment (multiple items allowed)
 + 新增物品|+ Add equipment
 送出預約申請|Submit reservation request
 檢視本人送出的所有預約申請、審核意見、物品與借還狀態。|View your requests, review notes, equipment and checkout status.
@@ -267,7 +267,48 @@ Pannellum 360° 元件載入中或無法連線至 CDN。|The panorama viewer is 
 360° 全景照片網址（或下方直接上傳）|360° panorama URL (or upload below)
 上傳 360° 全景圖檔（JPG / PNG / WEBP，上限 15 MB）|Upload a 360° panorama (JPG / PNG / WEBP, up to 15 MB)
 操作失敗|Operation failed
+教室內建設備|Built-in room equipment
+必借物品|Required equipment
+物品庫存|Equipment inventory
+物品名稱|Equipment name
+總庫存|Total stock
+所選時段可借量|Available in selected time slot
+查詢可借量|Check availability
+專用教室|Dedicated room
+異動原因|Reason for change
+調整庫存|Adjust stock
+增減量|Stock change
+教室必借物品設定|Required equipment by room
+儲存必借設定|Save required equipment
+庫存異動紀錄|Stock history
+操作者|Changed by
+調整前後|Before → after
+正在查詢時段可借量…|Checking time-slot availability…
+請選擇有效日期與時段，以查詢可借量。|Select a valid date and time range to check availability.
+可借量依目前已核准的借用計算，核准時會再次檢查。|Availability uses current approvals and is checked again during review.
+目前沒有可查詢的物品。|No equipment availability to show.
+無法查詢可借量，仍可輸入數量。|Could not check availability. You can still enter quantities.
+正在載入教室設備…|Loading room equipment…
+未登錄內建設備。|No built-in equipment is listed.
+暫停借用|Unavailable for borrowing
+沒有必借物品。|No required equipment.
+無法載入教室設備。|Could not load room equipment.
+無法載入必借物品。|Could not load required equipment.
+沒有庫存異動。|No stock changes.
+無法載入庫存異動。|Could not load stock history.
+不限教室|Any room
+選擇物品|Select equipment
+時段已變更，請重新查詢。|Time range changed. Check availability again.
+已儲存。|Saved.
 可借用物品庫存|Available equipment
+請填寫異動原因。|Enter a reason.
+找不到指定物品。|Equipment not found.
+增減量不可為零，且調整後庫存須介於 0 至 100000。|Adjustment must change stock and leave it between 0 and 100000.
+此物品專屬於另一間教室。|Equipment belongs to another room.
+物品已停用或必借數量超過庫存。|Required quantity exceeds active stock.
+請選擇有效的本地時段。|Enter a valid local time range.
+必借物品由系統自動帶入。|Required equipment is assigned automatically.
+教室專用物品無法另行加借。|Room-specific equipment cannot be added separately.
 使用中|In use
 排課志願（未確定占用）｜與已核准借用重疊|Course preference (not a booking) · overlaps an approved reservation
 （未填寫）|(Not provided)
