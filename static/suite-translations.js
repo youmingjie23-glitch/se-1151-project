@@ -570,6 +570,14 @@ AACSB國際認證辦公室|AACSB Accreditation Office
 投影機|Projector
 白板|Whiteboard
 冷氣|Air conditioning
+教室照片預覽|Room photo preview
+照片張數|Photo count
+播放照片|Play photos
+暫停輪播|Pause slideshow
+此教室尚無照片|No photos for this room
+正在載入教室照片…|Loading room photos…
+無法載入教室照片|Could not load room photos
+無法載入這張照片|Could not load this photo
 語言|Language
 校方照片來源|University photo source
 360° 測試圖|360° test image

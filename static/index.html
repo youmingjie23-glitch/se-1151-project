@@ -65,6 +65,18 @@
                 <span>借用教室</span>
                 <select id="form-room-select" required></select>
               </label>
+              <section id="room-photo-preview" class="room-photo-preview" aria-label="教室照片預覽" hidden>
+                <div class="room-photo-frame">
+                  <img alt="教室照片" draggable="false" hidden>
+                  <p role="status"></p>
+                </div>
+                <div class="room-photo-controls" hidden>
+                  <button class="suite-action" type="button">上一張</button>
+                  <button class="suite-action" type="button">暫停輪播</button>
+                  <button class="suite-action" type="button">下一張</button>
+                  <output aria-label="照片張數" aria-live="off"></output>
+                </div>
+              </section>
 
               <label class="field">
                 <span>借用日期</span>
@@ -255,6 +267,7 @@
   <script src="/static/suite-translations.js"></script>
   <script src="/static/suite-i18n.js"></script>
   <script src="/static/inventory.js"></script>
+  <script src="/static/room-photo-preview.js"></script>
   <script src="/static/app.js"></script>
 </body>
 </html>

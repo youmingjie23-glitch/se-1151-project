@@ -213,6 +213,7 @@
       el.weeklyRoomSelect.value = requestedRoom;
       el.formRoomSelect.value = requestedRoom;
     }
+    refreshRoomPhotos();
     renderAvailableItemsHint();
     document.getElementById("inventory-period").elements.on_date.value = el.formDate.value;
     await Promise.all([loadWeeklySchedule(), loadMyReservations(), inventory.loadRoom(), inventory.loadBorrowAvailability()]);
@@ -607,6 +608,12 @@
     await inventory.loadBorrowAvailability();
   });
 
+  const loadRoomPhotos = createRoomPhotoPreview();
+  function refreshRoomPhotos() {
+    loadRoomPhotos(state.rooms.find(room => String(room.id) === el.formRoomSelect.value));
+  }
+  el.formRoomSelect.addEventListener("change", refreshRoomPhotos);
+
   // Event bindings
   document.querySelectorAll(".nav-btn").forEach((btn) => {
     btn.addEventListener("click", () => switchMainPanel(btn.dataset.panel));
@@ -618,6 +625,7 @@
 
   el.weeklyRoomSelect.addEventListener("change", () => {
     el.formRoomSelect.value = el.weeklyRoomSelect.value;
+    refreshRoomPhotos();
     inventory.loadRoom();
     loadWeeklySchedule().catch((err) => showToast(err.message, "error"));
   });

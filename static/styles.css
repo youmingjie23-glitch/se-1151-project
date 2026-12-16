@@ -460,3 +460,34 @@ textarea:focus {
   border-color: var(--suite-line);
 }
 [data-theme="dark"] .btn-outline:hover:not(:disabled) { background: var(--suite-soft); }
+
+.room-photo-preview { width: min(100%, 32rem); }
+.room-photo-preview [hidden] { display: none; }
+.room-photo-frame {
+  aspect-ratio: 16 / 9;
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: var(--suite-soft);
+  border: 1px solid var(--suite-line);
+  border-radius: .65rem;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.room-photo-frame img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.room-photo-frame p { margin: 1rem; text-align: center; }
+.room-photo-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .35rem;
+  margin-top: .5rem;
+}
+.room-photo-controls output { margin-inline-start: auto; font-variant-numeric: tabular-nums; }
