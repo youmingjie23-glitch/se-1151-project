@@ -25,7 +25,7 @@ const MAX_PHOTOS = 6;
 
 function resolveMediaUrl(url) {
   if (!url) return "";
-  if (!url.startsWith("/static/")) return url;
+  if (!url.startsWith("/static/") || url.startsWith("/static/school-room-media/")) return url;
   const sep = url.includes("?") ? "&" : "?";
   return `${url}${sep}v=${mediaVersion}`;
 }
@@ -710,11 +710,11 @@ function setActiveFloor(floor, rerender = true) {
 
 async function loadData() {
   try {
-    if (!floorMaps.length) {
-      floorMaps = await apiRequest("/rooms/map-layout");
+    const layout = floorMaps.length ? null : apiRequest("/rooms/map-layout").then(maps => {
+      floorMaps = maps;
       buildFloorTabs();
-    }
-    dbRooms = await apiRequest("/rooms");
+    });
+    [dbRooms] = await Promise.all([apiRequest("/rooms"), layout]);
     mediaVersion = Date.now();
     roomByCode = new Map();
     for (const r of dbRooms) {
@@ -1085,6 +1085,8 @@ async function loadSchoolPhotos() {
       schoolPhotosByCode.set(code, photos.map(photo => photo.image_url));
       for (const photo of photos) schoolPhotoSources.set(photo.image_url, photo.source_url);
     }
+    const selection = findSlotByCode(selectedSlotCode);
+    if (selection) syncRoomMedia(selection.slot);
   } catch (error) {
     console.warn("School room photos could not be loaded", error);
   }
@@ -1149,8 +1151,33 @@ function renderPhotoGallery(photos) {
   photoGallery.hidden = false;
 }
 
-function renderMedia(room) {
-  lastRenderedMediaKey = getMediaRenderKey(room);
+let panoramaAssets;
+
+function loadPanoramaAssets() {
+  if (panoramaAssets) return panoramaAssets;
+  const cdn = "https://cdn.jsdelivr.net/npm/pannellum@2.5.6/build/pannellum";
+  const stylesheet = document.createElement("link");
+  stylesheet.rel = "stylesheet";
+  stylesheet.href = cdn + ".css";
+  const script = document.createElement("script");
+  script.src = cdn + ".js";
+  const load = node => new Promise((resolve, reject) => {
+    node.onload = resolve;
+    node.onerror = reject;
+    document.head.append(node);
+  });
+  panoramaAssets = Promise.all([load(stylesheet), load(script)]).catch(error => {
+    stylesheet.remove();
+    script.remove();
+    panoramaAssets = null;
+    throw error;
+  });
+  return panoramaAssets;
+}
+
+async function renderMedia(room) {
+  const mediaKey = getMediaRenderKey(room);
+  lastRenderedMediaKey = mediaKey;
   destroyPanorama();
   const photos = Array.isArray(room?.photo_urls) ? room.photo_urls.filter(Boolean) : [];
   const hasPhotos = photos.length > 0;
@@ -1194,12 +1221,18 @@ function renderMedia(room) {
   }
 
   photoGallery.hidden = true;
-  if (typeof window.pannellum === "undefined") {
-    panoContainer.hidden = true;
-    panoEmpty.hidden = false;
-    panoEmpty.textContent = "Pannellum 360° 元件載入中或無法連線至 CDN。";
+  panoContainer.hidden = true;
+  panoEmpty.hidden = false;
+  panoEmpty.textContent = "載入全景中…";
+  const isCurrent = () => lastRenderedMediaKey === mediaKey && mediaMode === "pano" &&
+    workspace.classList.contains("detail-open");
+  try {
+    await loadPanoramaAssets();
+  } catch {
+    if (isCurrent()) panoEmpty.textContent = "Pannellum 360° 元件載入中或無法連線至 CDN。";
     return;
   }
+  if (!isCurrent() || panoViewer) return;
   panoEmpty.hidden = true;
   panoContainer.hidden = false;
   const name = suiteI18n.name("room", room);
@@ -2197,8 +2230,7 @@ if (guideDialog) {
 
 // Init
 window.addEventListener("DOMContentLoaded", async () => {
-  await Promise.all([checkSession(), loadSchoolPhotos()]);
-  await loadData();
+  await Promise.all([checkSession(), loadSchoolPhotos(), loadData()]);
   if (!isGuideHidden() && !document.querySelector("dialog[open]")) {
     openGuideDialog(0);
   }
