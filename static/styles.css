@@ -192,7 +192,8 @@ textarea:focus {
 .room-picker-row select,
 .filter-row select {
   width: auto;
-  min-width: 150px;
+  min-width: min(150px, 100%);
+  max-width: 100%;
 }
 
 .inline-label {
@@ -337,10 +338,13 @@ textarea:focus {
 }
 
 .record-card {
+  min-width: 0;
   border: 1px solid var(--border);
   border-radius: 8px;
-  padding: 14px 16px;
+  padding: clamp(12px, 3vw, 20px);
   background: #fff;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
 }
 
 .record-top {
@@ -349,12 +353,33 @@ textarea:focus {
   align-items: flex-start;
   gap: 10px;
   flex-wrap: wrap;
-  margin-bottom: 8px;
+  margin-bottom: 16px;
+}
+
+.record-summary {
+  flex: 1 1 240px;
+  min-width: 0;
 }
 
 .record-title {
+  margin: 0;
   font-weight: 700;
-  font-size: 15px;
+  font-size: 20px;
+}
+
+.record-time,
+.record-purpose {
+  font-size: 18px;
+}
+
+.record-purpose {
+  margin-bottom: 16px;
+}
+
+.record-purpose p,
+.record-meta dd {
+  margin: 4px 0 0;
+  white-space: pre-wrap;
 }
 
 .badges-row {
@@ -369,6 +394,11 @@ textarea:focus {
   font-weight: 700;
   padding: 2px 9px;
   border-radius: 999px;
+}
+
+.record-card .badge {
+  font-size: 16px;
+  padding: 3px 12px;
 }
 
 .badge-pending {
@@ -393,19 +423,49 @@ textarea:focus {
 
 .record-meta {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-  gap: 6px 14px;
-  font-size: 13px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 24px;
+  font-size: 16px;
   color: var(--text);
-  margin-bottom: 8px;
+  margin: 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.record-meta dt {
+  font-weight: 700;
+}
+
+.record-meta-wide {
+  grid-column: 1 / -1;
+}
+
+.record-reference {
+  margin-top: 12px;
+  font-size: 16px;
+  color: var(--muted);
 }
 
 .record-items {
-  font-size: 13px;
-  background: #f8fafc;
-  padding: 8px 10px;
+  font-size: 16px;
+  background: var(--suite-soft);
+  padding: 10px 12px;
   border-radius: 6px;
-  margin-bottom: 8px;
+  margin-bottom: 16px;
+}
+
+@media (max-width: 640px) {
+  .record-top {
+    flex-direction: column;
+  }
+
+  .record-summary {
+    flex-basis: auto;
+  }
+
+  .record-meta {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .admin-actions {

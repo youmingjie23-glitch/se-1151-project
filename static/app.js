@@ -394,10 +394,21 @@
     const top = document.createElement("div");
     top.className = "record-top";
 
-    const title = document.createElement("div");
+    const summary = document.createElement("div");
+    summary.className = "record-summary";
+    const title = document.createElement("h3");
     title.className = "record-title";
     const room = {id: rec.room_id, code: rec.room_code, name: rec.room_name, official_name_en: rec.room_official_name_en, name_zh_hant: rec.room_name_zh_hant};
-    suiteI18n.localized(title, language => `#${rec.id}｜${suiteI18n.name("room", room, language)}｜${rec.reservation_date} ${formatTimeShort(rec.start_time)}–${formatTimeShort(rec.end_time)}`);
+    suiteI18n.localized(title, language => {
+      const name = suiteI18n.name("room", room, language);
+      const code = room.code;
+      if (!code || name === code || name.endsWith(`（${code}）`) || name.endsWith(`(${code})`) || name.split(/\s+/).includes(code)) return name;
+      return language === "en" ? `${name} (${code})` : `${name}（${code}）`;
+    });
+    const time = document.createElement("div");
+    time.className = "record-time";
+    time.textContent = `${rec.reservation_date} ${formatTimeShort(rec.start_time)}–${formatTimeShort(rec.end_time)}`;
+    summary.append(title, time);
 
     const badges = document.createElement("div");
     badges.className = "badges-row";
@@ -410,44 +421,20 @@
       badges.appendChild(createBadge("已領用", "badge-info"));
     }
 
-    top.append(title, badges);
+    top.append(summary, badges);
     card.appendChild(top);
 
-    const meta = document.createElement("div");
-    meta.className = "record-meta";
-    const note = (label, field, fallback) => suiteI18n.localized(document.createElement("div"), language =>
-      `${suiteI18n.text(label)} ${suiteI18n.demoNote(rec.id, field, rec[field], language) || suiteI18n.text(fallback)}`);
-    const metaFields = [
-      `申請人：${rec.username}`,
-      note("事由：", "purpose", "（未填寫）"),
-      `申請時間：${formatDateTime(rec.created_at)}`,
-      `審核紀錄：${
-        rec.reviewed_at
-          ? `${rec.reviewed_by_username || rec.reviewed_by}（${formatDateTime(rec.reviewed_at)}）`
-          : "尚未審核"
-      }`,
-      note("審核意見：", "review_comment", "—"),
-      `領用紀錄：${
-        rec.checked_out_at
-          ? `${rec.checked_out_by_username || rec.checked_out_by}（${formatDateTime(rec.checked_out_at)}）`
-          : "尚未領用"
-      }`,
-      `歸還紀錄：${
-        rec.returned_at
-          ? `${rec.returned_by_username || rec.returned_by}（${formatDateTime(rec.returned_at)}）`
-          : "尚未歸還"
-      }`,
-    ];
-    metaFields.forEach((txt) => {
-      if (txt instanceof Node) {
-        meta.appendChild(txt);
-        return;
-      }
-      const div = document.createElement("div");
-      div.textContent = txt;
-      meta.appendChild(div);
+    const purpose = document.createElement("div");
+    purpose.className = "record-purpose";
+    const purposeLabel = document.createElement("strong");
+    purposeLabel.textContent = "借用事由";
+    const note = (element, field, fallback) => suiteI18n.localized(element, language => {
+      const value = suiteI18n.demoNote(rec.id, field, rec[field], language);
+      return value?.trim() ? value : suiteI18n.text(fallback);
     });
-    card.appendChild(meta);
+    const purposeText = note(document.createElement("p"), "purpose", "未填寫");
+    purpose.append(purposeLabel, purposeText);
+    card.appendChild(purpose);
 
     const itemsBox = document.createElement("div");
     itemsBox.className = "record-items";
@@ -455,6 +442,36 @@
       ? suiteI18n.text("借用物品：") + rec.items.map(it => `${suiteI18n.name("item", {id: it.item_id, name: it.item_name, name_en: it.item_name_en, name_zh_hant: it.item_name_zh_hant}, language)} × ${it.quantity}`).join(language === "en" ? ", " : "、")
       : suiteI18n.text("借用物品：無（僅借用空間）"));
     card.appendChild(itemsBox);
+
+    const meta = document.createElement("dl");
+    meta.className = "record-meta";
+    function addField(label, value, wide = false) {
+      const field = document.createElement("div");
+      if (wide) field.className = "record-meta-wide";
+      const term = document.createElement("dt");
+      term.textContent = label;
+      const description = document.createElement("dd");
+      if (value instanceof Node) description.appendChild(value);
+      else description.textContent = value;
+      field.append(term, description);
+      meta.appendChild(field);
+    }
+    addField("申請人", rec.username);
+    addField("申請時間", formatDateTime(rec.created_at));
+    addField("審核紀錄", rec.reviewed_at
+      ? `${rec.reviewed_by_username || rec.reviewed_by}（${formatDateTime(rec.reviewed_at)}）`
+      : "尚未審核");
+    addField("審核意見", note(document.createElement("div"), "review_comment", "—"), true);
+    addField("領用紀錄", rec.checked_out_at
+      ? `${rec.checked_out_by_username || rec.checked_out_by}（${formatDateTime(rec.checked_out_at)}）`
+      : "尚未領用");
+    addField("歸還紀錄", rec.returned_at
+      ? `${rec.returned_by_username || rec.returned_by}（${formatDateTime(rec.returned_at)}）`
+      : "尚未歸還");
+    const reference = document.createElement("div");
+    reference.className = "record-reference";
+    reference.textContent = `#${rec.id}`;
+    card.append(meta, reference);
 
     if (mode === "review") {
       const actions = document.createElement("div");

@@ -109,6 +109,7 @@ const suiteTranslations = `
 借用教室|Room
 借用日期|Reservation date
 借用事由（選填）|Purpose (optional)
+借用事由|Purpose
 例如：軟體工程專題小組討論|Example: software engineering project meeting
 加借物品（可多選）|Optional equipment (multiple items allowed)
 + 新增物品|+ Add equipment
