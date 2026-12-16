@@ -14,6 +14,39 @@ const suiteAuth = (() => {
     </div>
   `;
   header.querySelector(`a[href="${header.dataset.suiteHeader}"]`).setAttribute("aria-current", "page");
+  const scrollTop = () => Math.max(0, window.scrollY);
+  let lastScroll = scrollTop();
+  let distance = 0;
+  let framePending = false;
+  const openHeaderControls = CSS.supports("selector(select:open)")
+    ? ':focus-visible, [aria-expanded="true"], select:open'
+    : ':focus-visible, [aria-expanded="true"]';
+  window.addEventListener("scroll", () => {
+    if (framePending) return;
+    framePending = true;
+    requestAnimationFrame(() => {
+      framePending = false;
+      const position = scrollTop();
+      const change = position - lastScroll;
+      lastScroll = position;
+      if (position < header.offsetHeight || header.querySelector(openHeaderControls) ||
+          document.querySelector(".suite-login-dialog[open], .suite-notification-dialog[open], .suite-review-dialog[open]")) {
+        distance = 0;
+        header.classList.remove("is-scroll-hidden");
+        return;
+      }
+      if (change === 0) return;
+      distance = Math.sign(distance) === Math.sign(change) ? distance + change : change;
+      if (distance >= 24) {
+        header.classList.add("is-scroll-hidden");
+        distance = 0;
+      } else if (distance <= -14) {
+        header.classList.remove("is-scroll-hidden");
+        distance = 0;
+      }
+    });
+  }, {passive: true});
+
   const controls = document.querySelector("[data-suite-auth]");
   controls.classList.add("suite-auth-actions");
   controls.innerHTML = `

@@ -36,10 +36,33 @@
 
 .suite-header {
   display: block;
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 30;
+  transition: transform 180ms ease-out;
   background: var(--suite-surface);
   color: var(--suite-ink);
   border-bottom: 1px solid var(--suite-line);
   font: 400 1rem/1.5 "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+}
+
+.suite-header.is-scroll-hidden {
+  transform: translateY(-100%);
+}
+
+.suite-header.is-scroll-hidden:has(:focus-visible, [aria-expanded="true"]),
+body:has(.suite-login-dialog[open], .suite-notification-dialog[open], .suite-review-dialog[open]) .suite-header.is-scroll-hidden {
+  transform: none;
+  transition: none;
+}
+
+.suite-header.is-scroll-hidden:has(select:open) {
+  transform: none;
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .suite-header { transition: none; }
 }
 
 .suite-header-inner {
