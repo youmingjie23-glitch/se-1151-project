@@ -551,13 +551,37 @@ html[data-theme="dark"] .se-suite .suite-auth-error { color: var(--suite-danger-
 
 #suite-register-form select { width: 100%; }
 
-.se-suite .suite-review-dialog { width: min(36rem, calc(100% - 2rem)); max-height: 85vh; }
+.se-suite .suite-review-dialog { width: min(44rem, calc(100% - 2rem)); max-height: 85dvh; overflow-y: auto; }
 .suite-review-heading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .suite-review-heading h2 { margin: 0; }
 .se-suite .suite-review-heading form { margin: 0; padding: 0; }
-.suite-review-dialog ul { list-style: none; padding: 0; margin: 0; }
-.suite-review-dialog li { padding: .8rem 0; border-top: 1px solid var(--suite-line); overflow-wrap: anywhere; }
-.suite-review-dialog li p { margin: .35rem 0; }
+.suite-review-dialog ul { display: grid; gap: .75rem; list-style: none; padding: .25rem; margin: 0; }
+.suite-review-dialog li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1rem;
+  padding: 16px;
+  border: 1px solid var(--suite-line);
+  border-radius: var(--suite-radius);
+  overflow-wrap: anywhere;
+}
+.suite-review-applicant strong { display: block; }
+.suite-review-applicant p { margin: .25rem 0 0; color: var(--suite-muted); }
+.suite-review-actions { justify-content: flex-end; }
+.suite-review-dialog .suite-review-target {
+  background: var(--suite-soft);
+  border-color: var(--suite-focus);
+}
+.suite-review-dialog :is(li, button):focus-visible {
+  outline: 2px solid var(--suite-focus);
+  outline-offset: 2px;
+}
+.se-suite .suite-review-actions .suite-action--delete { --action-bg: var(--suite-surface); }
+@media (max-width: 640px) {
+  .suite-review-dialog li { grid-template-columns: minmax(0, 1fr); }
+  .suite-review-actions { justify-content: flex-start; }
+}
 
 @media (max-width: 640px) {
   .suite-header [data-suite-auth] { flex-wrap: wrap; }

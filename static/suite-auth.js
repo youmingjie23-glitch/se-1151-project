@@ -96,11 +96,13 @@ const suiteAuth = (() => {
 
   function reviewActions(applicant, row) {
     const actions = document.createElement("div");
-    actions.className = "suite-action-row";
+    actions.className = "suite-action-row suite-review-actions";
     const addAction = (label, status, asTeacher = false) => {
       const button = document.createElement("button");
       button.type = "button";
-      button.className = "suite-action";
+      button.className = status === "approved"
+        ? "suite-action suite-action--primary"
+        : "suite-action suite-action--delete";
       button.textContent = label;
       actions.append(button);
       button.onclick = async () => {
@@ -112,7 +114,9 @@ const suiteAuth = (() => {
             method: "PATCH",
             body: JSON.stringify({status, approve_as_teacher: asTeacher}),
           });
+          const next = row.nextElementSibling || row.previousElementSibling;
           row.remove();
+          (next || reviewDialog.querySelector('form button')).focus();
           if (!reviewList.childElementCount) reviewStatus.textContent = "目前沒有待審帳號。";
         } catch {
           reviewStatus.textContent = "無法完成帳號審核，請重試。";
@@ -120,7 +124,7 @@ const suiteAuth = (() => {
         }
       };
     };
-    addAction("核准為一般使用者", "approved");
+    addAction(applicant.requested_role === "teacher" ? "核准為一般使用者" : "核准", "approved");
     if (applicant.requested_role === "teacher") addAction("核准為教師", "approved", true);
     addAction("退件", "rejected");
     return actions;
@@ -136,22 +140,28 @@ const suiteAuth = (() => {
       for (const applicant of applicants) {
         const row = document.createElement("li");
         row.dataset.applicantId = applicant.id;
+        row.tabIndex = -1;
+        const applicantInfo = document.createElement("div");
+        applicantInfo.className = "suite-review-applicant";
         const name = document.createElement("strong");
         name.textContent = applicant.username;
         name.dataset.originalText = "";
         const requestedRole = document.createElement("p");
-        requestedRole.textContent = requestedLabels[applicant.requested_role] ?? "未填寫";
+        const role = document.createElement("span");
+        role.textContent = requestedLabels[applicant.requested_role] ?? "未填寫";
         const label = document.createElement("span");
         label.textContent = "申請身分";
-        requestedRole.prepend(label, " · ");
-        row.append(name, requestedRole, reviewActions(applicant, row));
+        requestedRole.append(label, ": ", role);
+        applicantInfo.append(name, requestedRole);
+        row.append(applicantInfo, reviewActions(applicant, row));
         reviewList.append(row);
       }
       reviewStatus.textContent = applicants.length ? "" : "目前沒有待審帳號。";
       const requested = new URLSearchParams(location.search).get("account_review");
       const target = Array.from(reviewList.children).find(row => row.dataset.applicantId === requested);
       if (target) {
-        target.classList.add("notification-target");
+        target.classList.add("suite-review-target");
+        target.focus({preventScroll: true});
         target.scrollIntoView({block: "nearest"});
       }
     } catch {

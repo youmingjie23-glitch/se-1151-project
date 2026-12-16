@@ -565,6 +565,7 @@ AACSB國際認證辦公室|AACSB Accreditation Office
 輸入課號或課名|Enter a course code or title
 自訂課名|Custom course title
 申請身分|Requested role
+核准|Approve
 選擇申請身分|Select a requested role
 學生|Student
 未填寫|Not specified
