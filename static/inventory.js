@@ -1,4 +1,4 @@
-function createBorrowingInventory(api, getRooms, refreshBorrowItems) {
+function createBorrowingInventory(api, getRooms, getBorrowTimes, refreshBorrowItems) {
   const $ = id => document.getElementById(id);
   const borrower = $("reservation-form");
   const period = $("inventory-period");
@@ -6,7 +6,7 @@ function createBorrowingInventory(api, getRooms, refreshBorrowItems) {
   const adjust = $("inventory-adjust");
   const required = $("inventory-required");
   const status = $("inventory-status");
-  const fields = [$("form-date"), $("form-start-time"), $("form-end-time")];
+  const borrowDate = $("form-date");
   const borrowStatus = $("borrow-availability-status");
   const adminAvailabilityStatus = $("inventory-availability-status");
   const roomItems = $("room-required-items");
@@ -46,7 +46,8 @@ function createBorrowingInventory(api, getRooms, refreshBorrowItems) {
 
   async function loadBorrowAvailability() {
     const version = ++borrowVersion;
-    const query = interval(...fields.map(input => input.value));
+    const times = getBorrowTimes();
+    const query = times && interval(borrowDate.value, times.start_time, times.end_time);
     borrowCounts = new Map();
     paintBorrowCounts();
     borrowStatus.textContent = query ? "正在查詢時段可借量…" : "請選擇有效日期與時段，以查詢可借量。";
@@ -220,7 +221,8 @@ function createBorrowingInventory(api, getRooms, refreshBorrowItems) {
     });
   }
 
-  for (const field of fields) field.addEventListener("change", loadBorrowAvailability);
+  borrowDate.addEventListener("change", loadBorrowAvailability);
+  borrower.addEventListener("period-change", loadBorrowAvailability);
   $("form-room-select").addEventListener("change", loadRoom);
   $("selected-items-container").addEventListener("change", paintBorrowCounts);
   period.addEventListener("submit", event => { event.preventDefault(); loadAdminAvailability(); });

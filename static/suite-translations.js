@@ -11,6 +11,13 @@ const suiteTranslations = `
 課名|Course title
 日期|Date
 開始時間|Start time
+開始節次|Start period
+結束節次|End period
+請選擇節次|Select a period
+請選擇開始與結束節次。|Select the start and end periods.
+結束節次不能早於開始節次。|The end period cannot be before the start period.
+實際起訖時間|Actual time
+原時間（未對應節次）|Original time (outside the standard periods)
 結束時間|End time
 希望教室|Preferred room
 希望教室：|Preferred room: 

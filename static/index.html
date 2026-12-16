@@ -83,16 +83,7 @@
                 <input id="form-date" type="date" required>
               </label>
 
-              <div class="grid-time">
-                <label class="field">
-                  <span>開始時間</span>
-                  <input id="form-start-time" type="time" required value="09:00">
-                </label>
-                <label class="field">
-                  <span>結束時間</span>
-                  <input id="form-end-time" type="time" required value="11:00">
-                </label>
-              </div>
+              <div data-period-picker></div>
 
               <label class="field">
                 <span>借用事由（選填）</span>
@@ -267,6 +258,7 @@
   <script src="/static/suite-auth.js"></script>
   <script src="/static/suite-translations.js"></script>
   <script src="/static/suite-i18n.js"></script>
+  <script src="/static/ncnu-periods.js"></script>
   <script src="/static/inventory.js"></script>
   <script src="/static/room-photo-preview.js"></script>
   <script src="/static/app.js"></script>

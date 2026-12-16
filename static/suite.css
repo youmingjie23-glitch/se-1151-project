@@ -730,3 +730,23 @@ html[data-theme="dark"] .se-suite .suite-auth-error { color: var(--suite-danger-
 .suite-notification-dialog li p:empty { display: none; }
 .suite-notification-dialog a.suite-action { text-decoration: none; }
 .notification-target { outline: 2px solid var(--suite-focus); outline-offset: 2px; }
+.suite-period-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .75rem;
+}
+
+.suite-period-fields label {
+  display: grid;
+  gap: .35rem;
+  min-width: 0;
+  margin: 0;
+}
+
+.suite-period-fields select { width: 100%; }
+.suite-period-summary { margin: .5rem 0 0; color: var(--suite-muted); }
+.suite-period-summary [data-period-range] { color: var(--suite-ink); font-weight: 700; }
+
+@media (max-width: 420px) {
+  .suite-period-fields { grid-template-columns: 1fr; }
+}

@@ -116,8 +116,7 @@
       </div>
       <label data-custom-title>自訂課名<input name="title" required></label>
       <label>日期<input name="class_date" type="date" required></label>
-      <label>開始時間<input name="start_time" required placeholder="09:00"></label>
-      <label>結束時間<input name="end_time" required placeholder="10:00"></label>
+      <div data-period-picker></div>
       <label>希望教室<select name="preferred_room_id"></select></label>
       <p id="official-course-note" role="status"></p>
       <div class="suite-action-row">
@@ -161,8 +160,7 @@
           </div>
           <label data-custom-title>自訂課名<input name="title" required></label>
           <label>日期<input name="class_date" type="date" required></label>
-          <label>開始時間<input name="start_time" required placeholder="09:00"></label>
-          <label>結束時間<input name="end_time" required placeholder="10:00"></label>
+          <div data-period-picker></div>
           <label>授課教師<select name="teacher_id" required></select></label>
           <label>希望教室<select name="preferred_room_id"></select></label>
           <p id="admin-add-options-status" role="status"></p>
@@ -184,6 +182,7 @@
 <script src="/static/suite-auth.js"></script>
 <script src="/static/suite-translations.js"></script>
 <script src="/static/suite-i18n.js"></script>
+<script src="/static/ncnu-periods.js"></script>
 <script>
   const loginRequired = document.querySelector("#login-required");
   const loginStatus = loginRequired.querySelector("[data-suite-session-status]");
@@ -417,6 +416,8 @@
     };
   }
 
+  const minePeriods = createPeriodPicker(mineForm);
+  const adminPeriods = createPeriodPicker(adminAddForm);
   const mineCoursePicker = coursePicker(mineForm);
   const adminCoursePicker = coursePicker(adminAddForm);
   let adminCourses = [];
@@ -425,7 +426,7 @@
     if (savingMine) return;
     editingSchedule = course?.id ?? null;
     mineForm.reset();
-    for (const field of ["title", "class_date", "start_time", "end_time"]) {
+    for (const field of ["title", "class_date"]) {
       mineForm.elements[field].value = course?.[field] ?? "";
     }
     roomSelect.replaceChildren(new Option("未指定", ""));
@@ -435,6 +436,7 @@
     const roomId = course?.preferred_room_id;
     if (roomId != null && !teacherRooms.has(roomId)) roomSelect.add(new Option("教室 ID " + roomId, roomId));
     roomSelect.value = roomId ?? "";
+    minePeriods.reset(course);
     mineCoursePicker.reset(officialCourses, course);
     const officialId = course?.official_course_id;
     const missingOfficialOption = officialId != null && !officialCourses.some(({id}) => id === officialId);
@@ -475,7 +477,9 @@
   };
   mineForm.addEventListener("submit", event => {
     event.preventDefault();
-    const data = Object.fromEntries(new FormData(mineForm));
+    const times = minePeriods.values();
+    if (!times) return;
+    const data = {...Object.fromEntries(new FormData(mineForm)), ...times};
     for (const field of ["preferred_room_id", "official_course_id"]) data[field] = data[field] || null;
     saveMine(editingSchedule === null ? "/schedules" : "/schedules/" + editingSchedule,
       {method: editingSchedule === null ? "POST" : "PATCH", body: JSON.stringify(data)});
@@ -531,6 +535,7 @@
   function resetAdminEditor() {
     adminAdd.open = false;
     adminAddForm.reset();
+    adminPeriods.reset();
     adminCoursePicker.reset(adminCourses);
     for (const option of adminAddForm.querySelectorAll("option[data-original]")) option.remove();
     adminEditing = null;
@@ -559,7 +564,7 @@
     if (adminSaving || !adminOptionsReady) return;
     resetAdminEditor();
     const missing = [];
-    for (const field of ["class_date", "start_time", "end_time", "teacher_id", "preferred_room_id"]) {
+    for (const field of ["class_date", "teacher_id", "preferred_room_id"]) {
       const input = adminAddForm.elements[field];
       const value = String(course[field] ?? "");
       if (input instanceof HTMLSelectElement && !Array.from(input.options).some(option => option.value === value)) {
@@ -570,8 +575,9 @@
       }
       input.value = value;
     }
+    adminPeriods.reset(course);
     adminCoursePicker.reset(adminCourses, course);
-    adminEditing = {id: course.id, original: Object.fromEntries(new FormData(adminAddForm))};
+    adminEditing = {id: course.id, original: {...Object.fromEntries(new FormData(adminAddForm)), ...adminPeriods.values()}};
     adminEditNote.textContent = missing.length
       ? missing.join("、") + "的原值不在選項中，未變更時會保留。"
       : "";
@@ -633,7 +639,9 @@
     const session = token;
     const editing = adminEditing;
     const data = {};
-    for (const [field, value] of new FormData(adminAddForm)) {
+    const times = adminPeriods.values();
+    if (!times) return;
+    for (const [field, value] of Object.entries({...Object.fromEntries(new FormData(adminAddForm)), ...times})) {
       if (editing && value === editing.original[field]) continue;
       data[field] = value || null;
     }
@@ -655,6 +663,7 @@
         adminAddSubmit.disabled = true;
       } else {
         adminAddForm.reset();
+        adminPeriods.reset();
         adminCoursePicker.reset(adminCourses);
         adminAddStatus.textContent = "已新增排課。";
       }

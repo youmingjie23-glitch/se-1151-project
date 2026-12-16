@@ -30,8 +30,6 @@
     weeklyCalendar: document.getElementById("weekly-calendar"),
     reservationForm: document.getElementById("reservation-form"),
     formDate: document.getElementById("form-date"),
-    formStartTime: document.getElementById("form-start-time"),
-    formEndTime: document.getElementById("form-end-time"),
     formPurpose: document.getElementById("form-purpose"),
     addItemRowBtn: document.getElementById("add-item-row-btn"),
     selectedItemsContainer: document.getElementById("selected-items-container"),
@@ -612,7 +610,8 @@
     }
   }
 
-  const inventory = createBorrowingInventory(api, () => state.rooms, async () => {
+  const borrowPeriods = createPeriodPicker(el.reservationForm);
+  const inventory = createBorrowingInventory(api, () => state.rooms, borrowPeriods.values, async () => {
     state.items = await api("/reservations/items");
     const supported = new Set(state.items.map(item => String(item.id)));
     for (const row of el.selectedItemsContainer.querySelectorAll(".item-row")) {
@@ -674,8 +673,8 @@
 
     const roomId = Number(el.formRoomSelect.value);
     const reservationDate = el.formDate.value;
-    const startTime = el.formStartTime.value;
-    const endTime = el.formEndTime.value;
+    const times = borrowPeriods.values();
+    if (!times) return;
     const purpose = el.formPurpose.value.trim();
 
     if (!roomId) {
@@ -699,8 +698,7 @@
     const body = JSON.stringify({
       room_id: roomId,
       reservation_date: reservationDate,
-      start_time: startTime,
-      end_time: endTime,
+      ...times,
       purpose,
       items,
     });
