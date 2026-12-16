@@ -180,6 +180,7 @@
     </section>
   </section>
 </main>
+<script src="/static/suite-notifications.js"></script>
 <script src="/static/suite-auth.js"></script>
 <script src="/static/suite-translations.js"></script>
 <script src="/static/suite-i18n.js"></script>
@@ -294,6 +295,7 @@
       mineList.replaceChildren();
       for (const course of courses) {
         const item = document.createElement("li");
+        item.dataset.mineScheduleId = course.id;
         const time = course.start_time.slice(0, 5) + "–" + course.end_time.slice(0, 5);
         const room = teacherRooms.get(course.preferred_room_id);
         const details = element("div", course.class_date + " " + time + "｜");
@@ -926,7 +928,10 @@
     loginRequired.hidden = true;
     suiteAuth.render(account);
     week.hidden = false;
-    monday = currentMonday();
+    const notice = new URLSearchParams(location.search);
+    const noticeDate = notice.get("date");
+    const date = noticeDate && /^\d{4}-\d{2}-\d{2}$/.test(noticeDate) ? new Date(noticeDate + "T12:00:00") : null;
+    monday = date && !Number.isNaN(+date) ? addDays(date, -((date.getDay() + 6) % 7)) : currentMonday();
     const loadingWeek = loadWeek();
     const loadingAdmin = isAdmin ? Promise.all([loadAllSchedules(), loadAdminAddOptions()]) : null;
     if (role === "teacher") {
@@ -950,6 +955,13 @@
         }
         mineAdd.disabled = false;
         await loadMine();
+        const target = Array.from(mineList.children).find(item => item.dataset.mineScheduleId === notice.get("schedule"));
+        if (target) {
+          target.classList.add("notification-target");
+          target.tabIndex = -1;
+          target.focus();
+          target.scrollIntoView({block: "center"});
+        }
       }
     }
     await Promise.all([loadingWeek, loadingAdmin]);

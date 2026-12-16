@@ -619,3 +619,67 @@ html[data-theme="dark"] .se-suite .suite-auth-error { color: var(--suite-danger-
   margin-bottom: 0;
   color: var(--suite-primary);
 }
+.suite-bell {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+}
+
+.suite-unread {
+  position: absolute;
+  inset: -.4rem -.4rem auto auto;
+  border-radius: 999px;
+  padding-inline: .35rem;
+  background: var(--suite-primary);
+  color: var(--suite-on-primary, #fff);
+  font-size: .8rem;
+  font-weight: 700;
+}
+
+.suite-notification-dialog {
+  width: min(34rem, calc(100% - 1.5rem));
+  max-height: 85dvh;
+  overflow-y: auto;
+}
+
+.suite-notification-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: .5rem;
+  margin-bottom: 1rem;
+}
+
+.suite-notification-heading h2 { margin: 0; }
+
+.suite-notification-dialog ul {
+  display: grid;
+  gap: .75rem;
+  list-style: none;
+  padding: 0;
+  margin-block: .75rem;
+}
+
+.suite-notification-dialog li {
+  border: 1px solid var(--suite-line);
+  border-radius: var(--suite-radius);
+  padding: .75rem;
+  overflow-wrap: anywhere;
+}
+
+.suite-notification-dialog .is-unread {
+  border-inline-start: .3rem solid var(--suite-primary);
+  background: var(--suite-soft);
+}
+
+.suite-notification-dialog time {
+  display: block;
+  color: var(--suite-muted);
+  font-size: .875rem;
+}
+
+.suite-notification-dialog li p { white-space: pre-wrap; }
+.suite-notification-dialog li p:empty { display: none; }
+.suite-notification-dialog a.suite-action { text-decoration: none; }
+.notification-target { outline: 2px solid var(--suite-focus); outline-offset: 2px; }

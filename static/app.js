@@ -175,11 +175,11 @@
     });
 
     if (panelId === "panel-my") {
-      loadMyReservations();
+      return loadMyReservations();
     } else if (panelId === "panel-admin") {
-      loadAdminPending();
+      return loadAdminPending();
     } else if (panelId === "panel-schedule") {
-      loadWeeklySchedule();
+      return loadWeeklySchedule();
     }
   }
 
@@ -194,7 +194,7 @@
     if (subpanelId === "admin-pending") loadAdminPending();
     if (subpanelId === "admin-checkout") loadAdminCheckout();
     if (subpanelId === "admin-return") loadAdminReturn();
-    if (subpanelId === "admin-all") loadAdminAll();
+    if (subpanelId === "admin-all") return loadAdminAll();
     if (subpanelId === "admin-inventory") inventory.loadAdmin();
   }
 
@@ -390,6 +390,7 @@
   function buildRecordCard(rec, mode = "user") {
     const card = document.createElement("div");
     card.className = "record-card";
+    card.dataset.reservationId = rec.id;
 
     const top = document.createElement("div");
     top.className = "record-top";
@@ -664,8 +665,11 @@
 
   el.addItemRowBtn.addEventListener("click", addItemRow);
 
+  let bookingRequest;
+  let submittingReservation = false;
   el.reservationForm.addEventListener("submit", async (e) => {
     e.preventDefault();
+    if (submittingReservation) return;
     clearToast();
 
     const roomId = Number(el.formRoomSelect.value);
@@ -692,24 +696,34 @@
       items.push({ item_id: itemId, quantity });
     }
 
+    const body = JSON.stringify({
+      room_id: roomId,
+      reservation_date: reservationDate,
+      start_time: startTime,
+      end_time: endTime,
+      purpose,
+      items,
+    });
+    if (bookingRequest?.body !== body) bookingRequest = {body, key: crypto.randomUUID()};
+    const submit = el.reservationForm.querySelector('[type="submit"]');
+    submittingReservation = true;
+    submit.disabled = true;
     try {
       const created = await api("/reservations", {
         method: "POST",
-        body: JSON.stringify({
-          room_id: roomId,
-          reservation_date: reservationDate,
-          start_time: startTime,
-          end_time: endTime,
-          purpose,
-          items,
-        }),
+        headers: {"Idempotency-Key": bookingRequest.key},
+        body,
       });
+      bookingRequest = null;
       el.formPurpose.value = "";
       el.selectedItemsContainer.innerHTML = "";
       showToast(`已送出預約申請 #${created.id}（狀態：待審核）`, "success");
       await loadMyReservations();
     } catch (err) {
       showToast(err.message, "error");
+    } finally {
+      submittingReservation = false;
+      submit.disabled = false;
     }
   });
 
@@ -732,6 +746,34 @@
     loadAdminAll().catch((err) => showToast(err.message, "error"))
   );
 
+  async function followReservationNotice() {
+    const query = new URLSearchParams(location.search);
+    const id = query.get("reservation");
+    if (!id || !/^\d+$/.test(id)) return;
+    const reservation = await api(`/reservations/${id}`);
+    let list = el.myReservationsList;
+    if (query.has("pending") && state.user.role === "admin") {
+      await switchMainPanel("panel-admin");
+      if (reservation.status === "pending") list = el.adminPendingList;
+      else {
+        await switchAdminSubpanel("admin-all");
+        list = el.adminAllList;
+      }
+    } else {
+      await switchMainPanel("panel-my");
+    }
+    let card = list.querySelector(`[data-reservation-id="${id}"]`);
+    if (!card) {
+      card = buildRecordCard(reservation, list === el.adminPendingList ? "review" : "user");
+      list.querySelector(".empty-state")?.remove();
+      list.prepend(card);
+    }
+    card.classList.add("notification-target");
+    card.tabIndex = -1;
+    card.focus();
+    card.scrollIntoView({block: "center"});
+  }
+
   async function bootstrap() {
     if (!state.token) {
       renderAuthState();
@@ -741,6 +783,7 @@
       state.user = await api("/auth/me");
       renderAuthState();
       await loadInitialData();
+      await followReservationNotice();
     } catch (error) {
       renderAuthState();
       showToast(error.message, "error");

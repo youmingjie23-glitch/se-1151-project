@@ -6,6 +6,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from auth import router
+from notifications import router as notifications_router
 from reservations import router as reservations_router
 from schedules import router as schedules_router
 from spaces.rooms import router as rooms_router
@@ -15,6 +16,7 @@ app.include_router(router)
 app.include_router(rooms_router)
 app.include_router(schedules_router)
 app.include_router(reservations_router)
+app.include_router(notifications_router)
 
 STATIC_DIR = Path(__file__).with_name("static")
 (STATIC_DIR / "panoramas").mkdir(parents=True, exist_ok=True)

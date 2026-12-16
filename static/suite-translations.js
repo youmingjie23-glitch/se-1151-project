@@ -110,6 +110,23 @@ const suiteTranslations = `
 借用日期|Reservation date
 借用事由（選填）|Purpose (optional)
 借用事由|Purpose
+站內通知|Notifications
+全部標為已讀|Mark all as read
+標為已讀|Mark as read
+載入更多|Load more
+新帳號待審核|New account pending review
+帳號已核准|Account approved
+新借用申請|New reservation request
+借用已核准|Reservation approved
+借用已退件|Reservation rejected
+管理員已調整排課|An administrator updated your schedule
+教室與物品領用提醒|Room and equipment pickup reminder
+教室與物品歸還提醒|Room and equipment return reminder
+前往處理|Review request
+查看紀錄|View record
+目前沒有通知。|No notifications.
+無法載入通知。|Could not load notifications.
+無法更新通知，請重試。|Could not update notifications. Please try again.
 例如：軟體工程專題小組討論|Example: software engineering project meeting
 加借物品（可多選）|Optional equipment (multiple items allowed)
 + 新增物品|+ Add equipment

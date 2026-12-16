@@ -32,3 +32,8 @@ python -m uvicorn main:app
 教室資料可由資料庫維護，例如 `INSERT INTO rooms (code, name, capacity) VALUES ('A101', 'A101 教室', 40);`。
 
 既有資料庫可重新執行 `python -m db init`，更新帳號角色限制並保留原有資料。公開註冊仍建立待審核的 `user` 帳號。
+### 站內通知
+
+新環境先執行 `python -m db init` 並依序套用 `reservations_schema.sql` 和 `notifications_schema.sql`。既有借用資料庫可重跑 `notifications_schema.sql`。
+
+背景排程每分鐘在同一個資料庫執行 `SELECT send_reservation_reminders();`，也可透過設定好 `DATABASE_URL` 的工作程序執行 `python -m notifications`。預約的日期及時間以 Asia/Taipei 解讀。排程只在截止前 30 分鐘內發送，重跑仍只保留每筆預約各一則領用及歸還提醒。

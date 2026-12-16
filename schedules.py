@@ -336,6 +336,9 @@ def apply_schedule_patch(schedule_id: int, changes: SchedulePatch, *, owner_id: 
             if "teacher_id" in fields:
                 require_assignable_teacher(db, updated.teacher_id)
 
+            if owner_id is None:
+                db.execute("SELECT set_config('se1151.admin_schedule_edit', 'yes', true)")
+
             return db.execute(
                 """
                 UPDATE course_schedules

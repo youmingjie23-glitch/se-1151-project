@@ -64,6 +64,7 @@ const suiteAuth = (() => {
   const pending = controls.querySelector(".suite-session-pending");
 
   const reviewButton = controls.querySelector("[data-review-accounts]");
+  suiteNotifications.mount(controls);
   const reviewDialog = document.createElement("dialog");
   reviewDialog.className = "suite-confirm-dialog suite-review-dialog";
   reviewDialog.setAttribute("aria-labelledby", "suite-review-title");
@@ -147,6 +148,12 @@ const suiteAuth = (() => {
         reviewList.append(row);
       }
       reviewStatus.textContent = applicants.length ? "" : "目前沒有待審帳號。";
+      const requested = new URLSearchParams(location.search).get("account_review");
+      const target = Array.from(reviewList.children).find(row => row.dataset.applicantId === requested);
+      if (target) {
+        target.classList.add("notification-target");
+        target.scrollIntoView({block: "nearest"});
+      }
     } catch {
       reviewStatus.textContent = "無法載入待審帳號。";
     } finally {
@@ -165,6 +172,13 @@ const suiteAuth = (() => {
     account.title = account.textContent;
     account.hidden = !user;
     reviewButton.hidden = user?.role !== "admin";
+    suiteNotifications.render(user);
+    if (!reviewButton.hidden) {
+      const target = new URL(location.href);
+      if (target.searchParams.has("account_review")) {
+        if (!reviewDialog.open) reviewButton.click();
+      }
+    }
     if (reviewButton.hidden && reviewDialog.open) reviewDialog.close();
     pending.hidden = true;
     if (guest) guest.hidden = Boolean(user);

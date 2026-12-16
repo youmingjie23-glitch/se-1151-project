@@ -1,0 +1,5 @@
+{
+  "name": "se1151-reminder-worker",
+  "private": true,
+  "dependencies": { "pg": "8.16.3" }
+}

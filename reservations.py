@@ -1,9 +1,10 @@
 from collections import defaultdict
 from datetime import date, datetime, time, timedelta
 from typing import Annotated, Literal
+from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, HTTPException, Path, Query
+from fastapi import APIRouter, Header, HTTPException, Path, Query
 from psycopg import errors as pg_errors
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
 
@@ -555,12 +556,28 @@ def weekly_schedule(
 
 
 @router.post("", response_model=ReservationDetail, status_code=201)
-def create_reservation(payload: ReservationCreate, account: CurrentUser):
+def create_reservation(
+    payload: ReservationCreate,
+    account: CurrentUser,
+    idempotency_key: Annotated[UUID | None, Header()] = None,
+):
     optional_ids = {item.item_id for item in payload.items}
     if len(payload.items) != len(optional_ids):
         raise HTTPException(400, "借用物品清單不可重複指定同一物品")
 
     with connect() as db:
+        if idempotency_key is not None:
+            db.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))",
+                       (f"booking:{account.id}:{idempotency_key}",))
+            existing = db.execute(
+                """
+                SELECT reservation_id FROM reservation_request_keys
+                WHERE user_id = %s AND request_key = %s
+                """, (account.id, idempotency_key),
+            ).fetchone()
+            if existing:
+                return _fetch_single_reservation_detail(db, existing["reservation_id"])
+
         _require_room(db, payload.room_id, lock="FOR SHARE")
         room_rules = db.execute(
             """
@@ -622,6 +639,11 @@ def create_reservation(payload: ReservationCreate, account: CurrentUser):
         ).fetchone()
 
         reservation_id = inserted["id"]
+        if idempotency_key is not None:
+            db.execute(
+                "INSERT INTO reservation_request_keys (user_id, request_key, reservation_id) VALUES (%s, %s, %s)",
+                (account.id, idempotency_key, reservation_id),
+            )
         for requested in requested_items:
             db.execute(
                 """
