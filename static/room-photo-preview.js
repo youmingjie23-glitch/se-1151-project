@@ -7,6 +7,7 @@ function createRoomPhotoPreview() {
   const [previous, playback, next] = controls.querySelectorAll("button");
   const count = controls.querySelector("output");
   let catalog, timer, animation;
+  let renderVersion = 0;
   let photos = [], index = 0, version = 0, paused = false, heldPointer = null;
 
   function showMessage(text) {
@@ -29,7 +30,11 @@ function createRoomPhotoPreview() {
     message.hidden = true;
     image.hidden = false;
     animation?.cancel();
+    const frameVersion = ++renderVersion;
     image.src = photos[index];
+    image.decode().catch(() => {
+      if (frameVersion === renderVersion) showMessage("無法載入這張照片");
+    });
     if (direction && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
       animation = image.animate([
         {transform: `translateX(${direction * 12}%)`, opacity: .6},
@@ -68,10 +73,10 @@ function createRoomPhotoPreview() {
   frame.addEventListener("contextmenu", event => {
     if (heldPointer !== null) event.preventDefault();
   });
-  image.addEventListener("error", () => showMessage("無法載入這張照片"));
 
   return async function loadRoomPhotos(room) {
     const request = ++version;
+    ++renderVersion;
     clearTimeout(timer);
     animation?.cancel();
     photos = [];
