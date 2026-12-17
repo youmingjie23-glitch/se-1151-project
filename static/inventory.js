@@ -115,7 +115,7 @@ function createBorrowingInventory(api, getRooms, getBorrowTimes, refreshBorrowIt
       const row = add(list, "tr");
       const title = itemName(add(row, "th"), item);
       title.scope = "row";
-      add(row, "td", item.total_quantity);
+      add(row, "td", item.is_room_key ? "固定 1 把" : item.total_quantity);
       add(row, "td", inventoryCounts.get(item.id) ?? "—");
     }
   }
@@ -150,7 +150,7 @@ function createBorrowingInventory(api, getRooms, getBorrowTimes, refreshBorrowIt
     const room = required.elements.room_id.value;
     const list = $("inventory-room-items");
     list.replaceChildren();
-    options(required.elements.item_id, stock.filter(item => item.is_active &&
+    options(required.elements.item_id, stock.filter(item => !item.is_room_key && item.is_active &&
       (!item.dedicated_room_id || String(item.dedicated_room_id) === room)), "item", "選擇物品");
     if (!room) return;
     try {
@@ -159,6 +159,7 @@ function createBorrowingInventory(api, getRooms, getBorrowTimes, refreshBorrowIt
       for (const item of data.required) {
         const row = add(list, "li");
         itemName(add(row, "span"), item, " × " + item.quantity);
+        if (item.is_room_key) continue;
         const remove = add(row, "button", "移除");
         remove.type = "button";
         remove.className = "suite-action suite-action--delete";
@@ -204,7 +205,7 @@ function createBorrowingInventory(api, getRooms, getBorrowTimes, refreshBorrowIt
       for (const select of document.querySelectorAll("[data-inventory-rooms]")) {
         options(select, getRooms(), "room", select.required ? "請選擇借用教室" : "不限教室");
       }
-      options(adjust.elements.item_id, stock, "item", "選擇物品");
+      options(adjust.elements.item_id, stock.filter(item => !item.is_room_key), "item", "選擇物品");
       await Promise.all([loadHistory(), loadRules(), loadAdminAvailability()]);
     } catch (error) {
       status.textContent = error.message;
