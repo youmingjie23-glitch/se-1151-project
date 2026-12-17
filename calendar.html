@@ -183,6 +183,7 @@
 <script src="/static/suite-translations.js"></script>
 <script src="/static/suite-i18n.js"></script>
 <script src="/static/ncnu-periods.js"></script>
+<script src="/static/student-timetable.js"></script>
 <script>
   const loginRequired = document.querySelector("#login-required");
   const loginStatus = loginRequired.querySelector("[data-suite-session-status]");
@@ -855,6 +856,7 @@
   }
 
   function showLogin(message = "") {
+    studentTimetable.open(null);
     if (token && sessionStorage.getItem(TOKEN_KEY) === token) sessionStorage.removeItem(TOKEN_KEY);
     token = null;
     isAdmin = false;
@@ -936,6 +938,7 @@
     token = sessionToken;
     loginRequired.hidden = true;
     suiteAuth.render(account);
+    studentTimetable.open(account, sessionToken);
     week.hidden = false;
     const notice = new URLSearchParams(location.search);
     const noticeDate = notice.get("date");

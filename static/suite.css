@@ -750,3 +750,24 @@ html[data-theme="dark"] .se-suite .suite-auth-error { color: var(--suite-danger-
 @media (max-width: 420px) {
   .suite-period-fields { grid-template-columns: 1fr; }
 }
+.student-timetable { margin-block: 1rem 2rem; }
+.timetable-layout { display: grid; grid-template-columns: minmax(14rem, 1fr) minmax(0, 3fr); gap: 1rem; }
+.timetable-layout > div { padding: 1rem; border: 1px solid var(--suite-line); border-radius: var(--suite-radius); background: var(--suite-surface); min-width: 0; }
+.timetable-results, .timetable-unscheduled { margin: 0; padding: 0; list-style: none; }
+.timetable-results { max-height: 33rem; overflow: auto; }
+.timetable-results li + li { margin-top: .4rem; }
+.timetable-scroll { overflow-x: auto; }
+.timetable-scroll table { width: 100%; min-width: 42rem; border-collapse: collapse; table-layout: fixed; }
+.timetable-scroll th:first-child { width: 5rem; }
+.timetable-scroll :is(th, td) { border: 1px solid var(--suite-line); padding: .35rem; vertical-align: top; overflow-wrap: anywhere; }
+.timetable-scroll th { background: var(--suite-soft); }
+.timetable-card { display: grid; justify-items: start; gap: .25rem; padding: .35rem; border-radius: .4rem; background: var(--suite-soft); }
+.timetable-card small { color: var(--suite-muted); }
+.timetable-card[draggable] { cursor: grab; }
+.timetable-scroll .timetable-preview { box-shadow: inset 0 0 0 2px var(--suite-focus); background: var(--suite-soft); }
+.timetable-scroll .timetable-conflict { border: 2px solid var(--suite-danger-ink, #a1402c); color: var(--suite-danger-ink, #a1402c); }
+.timetable-conflict .timetable-card { color: var(--suite-ink); }
+@media (max-width: 760px) {
+  .timetable-layout { grid-template-columns: minmax(0, 1fr); }
+  .timetable-results { max-height: 15rem; }
+}

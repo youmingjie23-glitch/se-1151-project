@@ -12,6 +12,20 @@ const suiteTranslations = `
 日期|Date
 開始時間|Start time
 開始節次|Start period
+我的課表|My timetable
+搜尋官方課程|Search official courses
+拖曳課程到週課表，或使用「加入課表」。|Drag courses to the timetable or select Add to timetable.
+個人週課表|Personal weekly timetable
+節次|Period
+加入課表|Add to timetable
+移除課程|Remove course
+沒有符合的課程。|No matching courses.
+未公布可辨識的上課時段|No recognized class periods announced
+衝堂|Time conflict
+已加入課表。|Added to timetable.
+已移除課程。|Course removed.
+無法儲存課表，請重試。|Could not save your timetable. Try again.
+無法載入我的課表。|Could not load your timetable.
 結束節次|End period
 請選擇節次|Select a period
 請選擇開始與結束節次。|Select the start and end periods.
