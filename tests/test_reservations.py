@@ -216,7 +216,7 @@ class FakeDatabase:
             room = self.rooms.get(params[0])
             return FakeCursor([{"id": room["id"]}] if room else [])
 
-        if sql.startswith("SELECT id, class_date, start_time, end_time FROM course_schedules"):
+        if sql.startswith("SELECT id, class_date, start_time, end_time, semester_series_id FROM course_schedules"):
             return FakeCursor([])
 
         if sql.startswith("SELECT id, user_id, reservation_date, start_time, end_time, checked_out_at, returned_at FROM reservations"):

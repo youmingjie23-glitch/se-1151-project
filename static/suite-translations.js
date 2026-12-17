@@ -12,6 +12,15 @@ const suiteTranslations = `
 日期|Date
 開始時間|Start time
 開始節次|Start period
+學期|Semester
+星期|Weekday
+教室（必填）|Classroom (required)
+請選擇教室與節次。|Select a classroom and periods.
+修改整學期|Edit semester
+刪除整學期|Delete semester
+學期排課（教室已占用）|Semester class (room occupied)
+該教室此時段已由學期排課占用。|This classroom is occupied by a semester class.
+請從學期排課修改整組上課場次。|Edit all meetings through the semester schedule.
 我的課表|My timetable
 搜尋官方課程|Search official courses
 拖曳課程到週課表，或使用「加入課表」。|Drag courses to the timetable or select Add to timetable.

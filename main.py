@@ -4,11 +4,13 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+from psycopg.errors import CheckViolation
 
 from auth import router
 from notifications import router as notifications_router
 from reservations import router as reservations_router
 from schedules import router as schedules_router
+from semester_schedules import router as semester_schedules_router
 from spaces.rooms import router as rooms_router
 from student_timetable import router as student_timetable_router
 
@@ -19,6 +21,16 @@ app.include_router(schedules_router)
 app.include_router(reservations_router)
 app.include_router(notifications_router)
 app.include_router(student_timetable_router)
+app.include_router(semester_schedules_router)
+
+
+@app.exception_handler(CheckViolation)
+async def room_occupancy_error(request: Request, error: CheckViolation):
+    if error.diag.constraint_name == "semester_room_occupied":
+        return JSONResponse(status_code=409, content={"detail": "該教室此時段已由學期排課占用。"})
+    if error.diag.constraint_name == "semester_occurrence_locked":
+        return JSONResponse(status_code=409, content={"detail": "請從學期排課修改整組上課場次。"})
+    raise error
 
 STATIC_DIR = Path(__file__).with_name("static")
 (STATIC_DIR / "panoramas").mkdir(parents=True, exist_ok=True)

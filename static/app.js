@@ -367,7 +367,7 @@
         timeDiv.textContent = `${formatTimeShort(preference.start_time)} - ${formatTimeShort(preference.end_time)}`;
         const meta = document.createElement("div");
         meta.className = "slot-meta";
-        meta.textContent = preference.overlaps_approved_reservation
+        meta.textContent = preference.occupied ? "學期排課（教室已占用）" : preference.overlaps_approved_reservation
           ? "排課志願（未確定占用）｜與已核准借用重疊"
           : "排課志願（未確定占用）";
         card.append(timeDiv, meta);

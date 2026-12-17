@@ -138,6 +138,7 @@ class CoursePreference(BaseModel):
     start_time: time
     end_time: time
     overlaps_approved_reservation: bool
+    occupied: bool = False
 
 
 class WeeklyDay(BaseModel):
@@ -499,7 +500,7 @@ def weekly_schedule(
 
         preferences = db.execute(
             """
-            SELECT id, class_date, start_time, end_time
+            SELECT id, class_date, start_time, end_time, semester_series_id
             FROM course_schedules
             WHERE preferred_room_id = %s AND class_date BETWEEN %s AND %s
             ORDER BY class_date, start_time, id
@@ -530,6 +531,7 @@ def weekly_schedule(
                 id=row["id"],
                 start_time=row["start_time"],
                 end_time=row["end_time"],
+                occupied=row.get("semester_series_id") is not None,
                 overlaps_approved_reservation=any(
                     row["start_time"] < slot.end_time and slot.start_time < row["end_time"]
                     for slot in slots_by_day[day]
@@ -578,7 +580,7 @@ def create_reservation(
             if existing:
                 return _fetch_single_reservation_detail(db, existing["reservation_id"])
 
-        _require_room(db, payload.room_id, lock="FOR SHARE")
+        _require_room(db, payload.room_id, lock="FOR UPDATE")
         room_rules = db.execute(
             """
             SELECT item_id, room_id, quantity FROM room_required_items

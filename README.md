@@ -37,3 +37,4 @@ python -m uvicorn main:app
 新環境先執行 `python -m db init` 並依序套用 `reservations_schema.sql` 和 `notifications_schema.sql`。既有借用資料庫可重跑 `notifications_schema.sql`。
 
 背景排程每分鐘在同一個資料庫執行 `SELECT send_reservation_reminders();`，也可透過設定好 `DATABASE_URL` 的工作程序執行 `python -m notifications`。預約的日期及時間以 Asia/Taipei 解讀。排程只在截止前 30 分鐘內發送，重跑仍只保留每筆預約各一則領用及歸還提醒。
+學期排課依賴借用資料表。初始化借用資料後，再套用 `semester_schedules.sql`。115-1 從 2026-09-07 起排 16 週，包括該週期內的例假日。舊單次排課維持原資料。

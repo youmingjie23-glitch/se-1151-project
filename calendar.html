@@ -115,9 +115,17 @@
         <input type="hidden" name="official_course_id">
       </div>
       <label data-custom-title>自訂課名<input name="title" required></label>
-      <label>日期<input name="class_date" type="date" required></label>
+      <label data-single-date>日期<input name="class_date" type="date" required></label>
+      <div data-semester-fields hidden>
+        <label>學期<select name="term"><option value="115-1">115-1</option></select></label>
+        <label>星期<select name="weekday">
+          <option value="1">週一</option><option value="2">週二</option><option value="3">週三</option>
+          <option value="4">週四</option><option value="5">週五</option><option value="6">週六</option><option value="7">週日</option>
+        </select></label>
+      </div>
       <div data-period-picker></div>
-      <label>希望教室<select name="preferred_room_id"></select></label>
+      <label><span data-mine-room-label>希望教室</span><select name="preferred_room_id"></select></label>
+      <p data-semester-preview role="status" hidden></p>
       <p id="official-course-note" role="status"></p>
       <div class="suite-action-row">
         <button class="suite-action suite-action--primary" type="submit">儲存</button>
@@ -281,6 +289,9 @@
     if (response.status === 401 && token === session) showLogin("登入已失效，請重新登入。");
     if (!response.ok) {
       const {detail} = await response.json().catch(() => ({}));
+      if (detail?.conflicts) {
+        throw new Error(detail.conflicts.map(c => `第 ${c.week} 週 ${c.date} · ${c.source === "reservation" ? "已核准借用" : "既有排課"}`).join("；"));
+      }
       throw new Error(typeof detail === "string" ? detail : detail?.[0]?.msg || "操作失敗，請再試一次。");
     }
     return response.status === 204 ? null : response.json();
@@ -290,9 +301,33 @@
     const session = token;
     mineStatus.textContent = "載入中…";
     try {
-      const courses = await authenticatedRequest("/schedules/mine", session);
+      const [series, courses] = await Promise.all([
+        authenticatedRequest("/semester-schedules", session), authenticatedRequest("/schedules/mine", session),
+      ]);
       if (token !== session) return;
       mineList.replaceChildren();
+      for (const course of series) {
+        const item = element("li", "");
+        const first = addDays(new Date(course.opening_monday + "T12:00:00"), course.weekday - 1);
+        item.append(courseHeading(course), element("p", `${course.term} · ${course.room_code} · ${isoDate(first)}–${isoDate(addDays(first,105))} · ${course.start_time.slice(0,5)}–${course.end_time.slice(0,5)}（16 週）`));
+        const edit = element("button", "修改整學期");
+        edit.type = "button";
+        edit.className = "suite-action suite-action--edit";
+        edit.onclick = () => openMineForm(course);
+        const remove = element("button", "刪除整學期");
+        remove.type = "button";
+        remove.className = "suite-action suite-action--delete";
+        remove.onclick = async () => {
+          if (!savingMine && await suiteConfirmDelete("確定刪除這筆學期排課的 16 週場次？")) {
+            saveMine("/semester-schedules/" + course.id, {method: "DELETE"});
+          }
+        };
+        const actions = element("div", "");
+        actions.className = "suite-action-row";
+        actions.append(edit, remove);
+        item.append(actions);
+        mineList.append(item);
+      }
       for (const course of courses) {
         const item = document.createElement("li");
         item.dataset.mineScheduleId = course.id;
@@ -319,7 +354,7 @@
         item.append(actions);
         mineList.append(item);
       }
-      mineStatus.textContent = courses.length ? "" : "你目前沒有排課";
+      mineStatus.textContent = series.length || courses.length ? "" : "你目前沒有排課";
     } catch {
       if (token === session) mineStatus.textContent = "無法載入我的排課，請重新登入後再試。";
     }
@@ -418,6 +453,26 @@
   }
 
   const minePeriods = createPeriodPicker(mineForm);
+  let semesterMode = true;
+  const semesterFields = mineForm.querySelector("[data-semester-fields]");
+  const semesterPreview = mineForm.querySelector("[data-semester-preview]");
+  const singleDate = mineForm.querySelector("[data-single-date]");
+
+  function previewSemester() {
+    if (!semesterMode) return;
+    const fields = mineForm.elements;
+    const times = minePeriods.values();
+    const room = fields.preferred_room_id.selectedOptions[0]?.textContent;
+    if (!times || !fields.preferred_room_id.value) {
+      semesterPreview.textContent = "請選擇教室與節次。";
+      return;
+    }
+    const first = addDays(new Date("2026-09-07T12:00:00"), Number(fields.weekday.value) - 1);
+    const weekday = fields.weekday.selectedOptions[0].textContent;
+    semesterPreview.textContent = `${room} · ${weekday} ${times.start_time.slice(0,5)}–${times.end_time.slice(0,5)} · ${isoDate(first)}–${isoDate(addDays(first,105))}（16 週）`;
+  }
+  mineForm.addEventListener("change", previewSemester);
+  mineForm.addEventListener("period-change", previewSemester);
   const adminPeriods = createPeriodPicker(adminAddForm);
   const mineCoursePicker = coursePicker(mineForm);
   const adminCoursePicker = coursePicker(adminAddForm);
@@ -426,18 +481,30 @@
   function openMineForm(course = null) {
     if (savingMine) return;
     editingSchedule = course?.id ?? null;
+    semesterMode = !course || Boolean(course.term);
     mineForm.reset();
+    semesterFields.hidden = semesterPreview.hidden = !semesterMode;
+    singleDate.hidden = semesterMode;
+    singleDate.querySelector("input").disabled = semesterMode;
+    for (const select of semesterFields.querySelectorAll("select")) select.disabled = !semesterMode;
+    mineForm.querySelector("[data-mine-room-label]").textContent = semesterMode ? "教室（必填）" : "希望教室";
+    roomSelect.required = semesterMode;
+    if (course?.term) {
+      mineForm.elements.term.value = course.term;
+      mineForm.elements.weekday.value = course.weekday;
+    }
     for (const field of ["title", "class_date"]) {
       mineForm.elements[field].value = course?.[field] ?? "";
     }
-    roomSelect.replaceChildren(new Option("未指定", ""));
+    roomSelect.replaceChildren(new Option(semesterMode ? "選擇教室" : "未指定", ""));
     for (const [id, room] of teacherRooms) {
-      roomSelect.add(suiteI18n.localized(new Option("", id), language => suiteI18n.name("room", room, language)));
+      roomSelect.add(suiteI18n.localized(new Option("", id), language => [room.code, suiteI18n.name("room", room, language)].filter((part, i, all) => all.indexOf(part) === i).join(" · ")));
     }
     const roomId = course?.preferred_room_id;
     if (roomId != null && !teacherRooms.has(roomId)) roomSelect.add(new Option("教室 ID " + roomId, roomId));
     roomSelect.value = roomId ?? "";
     minePeriods.reset(course);
+    previewSemester();
     mineCoursePicker.reset(officialCourses, course);
     const officialId = course?.official_course_id;
     const missingOfficialOption = officialId != null && !officialCourses.some(({id}) => id === officialId);
@@ -459,9 +526,13 @@
     submit.disabled = true;
     mineStatus.textContent = "儲存中…";
     try {
+      if (options.body && path.startsWith("/semester-schedules")) {
+        const suffix = editingSchedule === null ? "" : "?series_id=" + editingSchedule;
+        await authenticatedRequest("/semester-schedules/check" + suffix, session, {method: "POST", body: options.body});
+      }
       await authenticatedRequest(path, session, options);
       if (token !== session) return;
-      if (options.method !== "DELETE" || path === "/schedules/" + editingSchedule) mineForm.hidden = true;
+      if (options.method !== "DELETE" || path === "/schedules/" + editingSchedule || path === "/semester-schedules/" + editingSchedule) mineForm.hidden = true;
       await Promise.all([loadMine(), loadWeek()]);
     } catch (error) {
       if (token === session) mineStatus.textContent = error.message;
@@ -482,8 +553,9 @@
     if (!times) return;
     const data = {...Object.fromEntries(new FormData(mineForm)), ...times};
     for (const field of ["preferred_room_id", "official_course_id"]) data[field] = data[field] || null;
-    saveMine(editingSchedule === null ? "/schedules" : "/schedules/" + editingSchedule,
-      {method: editingSchedule === null ? "POST" : "PATCH", body: JSON.stringify(data)});
+    const path = semesterMode ? "/semester-schedules" : "/schedules";
+    saveMine(editingSchedule === null ? path : path + "/" + editingSchedule,
+      {method: editingSchedule === null ? "POST" : semesterMode ? "PUT" : "PATCH", body: JSON.stringify(data)});
   });
 
   function renderWeek(start, courses) {
@@ -496,7 +568,7 @@
       for (const course of courses.filter(item => item.class_date === date)) {
         const card = document.createElement("article");
         card.className = "course";
-        if (isAdmin) {
+        if (isAdmin && !course.semester_series_id) {
           card.dataset.scheduleId = course.id;
           card.addEventListener("pointerdown", event => {
             if (event.button !== 0 || !event.isPrimary || savingMove) return;
@@ -522,6 +594,7 @@
         roomLine.append(roomDisplay(course.preferred_room));
         card.append(element("p", timeRange), courseHeading(course),
           element("p", "教師：" + course.teacher_username), roomLine);
+        if (course.semester_series_id) card.append(element("p", "學期排課（教室已占用）"));
         for (const overlap of course.reservation_overlaps) {
           const range = overlap.start_time.slice(0, 5) + "-" + overlap.end_time.slice(0, 5);
           card.append(element("p", "希望教室與已核准借用重疊：" + range));
