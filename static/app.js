@@ -561,20 +561,26 @@
   }
 
   function createRecordFilters(container, emptyText) {
+    const section = document.createElement("section");
+    section.className = "record-lifecycle-filters";
+    const title = document.createElement("h3");
+    title.textContent = "物品領用與歸還";
+    title.id = container.id + "-filter-heading";
     const toolbar = document.createElement("div");
     toolbar.className = "record-quick-filters";
     toolbar.setAttribute("role", "group");
-    toolbar.setAttribute("aria-label", "借還狀態");
-    container.before(toolbar);
+    toolbar.setAttribute("aria-labelledby", title.id);
+    section.append(title, toolbar);
+    container.before(section);
     let selected = "all";
     let rows = [];
     let version = 0;
     let signature = "";
     const choices = [
-      ["all", "全部"],
+      ["all", "全部紀錄"],
+      ["waiting", "尚未領用"],
       ["out", "尚未歸還"],
       ["returned", "已歸還"],
-      ["waiting", "尚未領用"],
     ];
     const buttons = choices.map(([key, label]) => {
       const button = document.createElement("button");
@@ -585,7 +591,7 @@
       caption.textContent = label;
       const count = document.createElement("span");
       count.className = "record-filter-count";
-      button.append(caption, " ", count);
+      button.append(caption, count);
       button.onclick = () => {
         selected = key;
         draw();

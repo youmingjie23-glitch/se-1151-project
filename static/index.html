@@ -120,17 +120,17 @@
               <h2>我的借用紀錄</h2>
               <p class="hint">檢視本人提出的所有預約申請、審核意見、物品與領用歸還狀態。</p>
             </div>
-            <div class="filter-row">
-              <label class="inline-label" for="my-status-filter">狀態篩選：</label>
+          </div>
+            <div class="filter-row record-review-filters">
+              <label class="inline-label" for="my-status-filter">申請審核狀態</label>
               <select id="my-status-filter">
-                <option value="">全部</option>
+                <option value="">全部審核狀態</option>
                 <option value="pending">待審核</option>
                 <option value="approved">已通過</option>
                 <option value="rejected">已退件</option>
               </select>
               <button id="refresh-my-btn" type="button" class="btn btn-outline">重新整理</button>
             </div>
-          </div>
           <div id="my-reservations-list" class="record-list"></div>
         </section>
       </div>
@@ -184,9 +184,11 @@
               <h2>全部借用紀錄查詢</h2>
               <p class="hint">管理員可依狀態與教室篩選所有人的預約申請與借還歷程。</p>
             </div>
-            <div class="filter-row">
+          </div>
+            <div class="filter-row record-review-filters">
+              <label class="inline-label" for="admin-all-status-filter">申請審核狀態</label>
               <select id="admin-all-status-filter">
-                <option value="">全部狀態</option>
+                <option value="">全部審核狀態</option>
                 <option value="pending">待審核</option>
                 <option value="approved">已通過</option>
                 <option value="rejected">已退件</option>
@@ -194,9 +196,8 @@
               <select id="admin-all-room-filter">
                 <option value="">全部教室</option>
               </select>
-              <button id="refresh-all-btn" type="button" class="btn btn-outline">查詢</button>
+              <button id="refresh-all-btn" type="button" class="btn btn-outline">重新整理</button>
             </div>
-          </div>
           <div id="admin-all-list" class="record-list"></div>
         </section>
         <section id="admin-inventory" class="card admin-subpanel hidden">

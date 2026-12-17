@@ -551,6 +551,11 @@ textarea:focus {
   margin-top: .5rem;
 }
 .room-photo-controls output { margin-inline-start: auto; font-variant-numeric: tabular-nums; }
+.record-review-filters > button { margin-inline-start: auto; }
+.record-lifecycle-filters { margin-top: 18px; }
+.record-lifecycle-filters h3 { margin: 0 0 .65rem; font-size: 1rem; }
+.record-quick-filters .suite-action { display: inline-flex; align-items: center; gap: .5rem; }
+
 .record-quick-filters {
   display: flex;
   flex-wrap: wrap;
@@ -559,11 +564,21 @@ textarea:focus {
 }
 
 .se-suite .record-quick-filters [aria-pressed="true"] {
-  background: var(--suite-soft);
-  border-color: var(--suite-focus);
-  color: var(--suite-ink);
+  background: var(--suite-primary);
+  border-color: var(--suite-primary);
+  color: #fff;
   font-weight: 700;
 }
 
-.record-filter-count { font-variant-numeric: tabular-nums; }
+.record-filter-count {
+  min-width: 1.6em;
+  padding-inline: .3em;
+  border-radius: 999px;
+  background: var(--suite-soft);
+  color: var(--suite-ink);
+  font-size: .85em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.record-quick-filters [aria-pressed="true"] .record-filter-count { background: #fff; color: #173c38; }
 .record-return-time { display: block; margin-top: .25rem; }

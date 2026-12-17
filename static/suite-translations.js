@@ -13,6 +13,10 @@ const suiteTranslations = `
 開始時間|Start time
 開始節次|Start period
 借還狀態|Checkout and return status
+申請審核狀態|Application review status
+全部審核狀態|All review statuses
+物品領用與歸還|Equipment checkout and return
+全部紀錄|All records
 應還時間|Return due
 實際歸還時間|Returned at
 逾期|Overdue
