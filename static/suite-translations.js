@@ -354,6 +354,8 @@ Pannellum 360° 元件載入中或無法連線至 CDN。|The panorama viewer is 
 沒有庫存異動。|No stock changes.
 無法載入庫存異動。|Could not load stock history.
 不限教室|Any room
+固定 1 把|Fixed at 1 key
+教室鑰匙固定 1 把，無法調整。|Each room has one fixed key. Its quantity cannot be changed.
 選擇物品|Select equipment
 時段已變更，請重新查詢。|Time range changed. Check availability again.
 已儲存。|Saved.

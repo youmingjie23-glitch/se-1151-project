@@ -169,7 +169,7 @@ class FakeDatabase:
             return FakeCursor([dict(r) for r in rows])
 
         # Reservations module queries
-        if sql == "SELECT id, name, total_quantity, is_active, dedicated_room_id FROM items ORDER BY id":
+        if sql == "SELECT id, name, total_quantity, is_active, dedicated_room_id, is_room_key FROM items ORDER BY id":
             return FakeCursor([dict(v) for v in sorted(self.items.values(), key=lambda i: i["id"])])
 
         if sql.startswith("SELECT id, name, total_quantity, is_active FROM items WHERE is_active = true AND dedicated_room_id IS NULL"):
@@ -445,7 +445,17 @@ class FakeDatabase:
                 return FakeCursor([{"id": rid}])
             return FakeCursor([])
 
-        if sql == "SELECT id, status, checked_out_at, returned_at FROM reservations WHERE id = %s FOR UPDATE":
+        if sql.startswith("SELECT id FROM items WHERE dedicated_room_id = %s AND is_room_key"):
+            return FakeCursor([
+                {"id": item["id"]}
+                for item in self.items.values()
+                if item.get("is_room_key") and item.get("dedicated_room_id") == params[0]
+            ])
+
+        if sql in (
+            "SELECT id, status, checked_out_at, returned_at FROM reservations WHERE id = %s FOR UPDATE",
+            "SELECT id, room_id, status, checked_out_at, returned_at FROM reservations WHERE id = %s FOR UPDATE",
+        ):
             r = self.reservations.get(params[0])
             if not r:
                 return FakeCursor([])
@@ -453,7 +463,7 @@ class FakeDatabase:
                 [
                     {
                         k: r[k]
-                        for k in ("id", "status", "checked_out_at", "returned_at")
+                        for k in ("id", "room_id", "status", "checked_out_at", "returned_at")
                     }
                 ]
             )

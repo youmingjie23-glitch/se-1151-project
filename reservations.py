@@ -46,6 +46,7 @@ class ItemOut(BaseModel):
     total_quantity: int
     is_active: bool
     dedicated_room_id: int | None = None
+    is_room_key: bool = False
 
 
 class ReservationItemInput(BaseModel):
@@ -277,7 +278,7 @@ def list_items(
     with connect() as db:
         if include_inactive:
             return db.execute(
-                "SELECT id, name, total_quantity, is_active, dedicated_room_id FROM items ORDER BY id"
+                "SELECT id, name, total_quantity, is_active, dedicated_room_id, is_room_key FROM items ORDER BY id"
             ).fetchall()
         return db.execute(
             """
@@ -339,10 +340,12 @@ def _record_stock_change(db, item_id: int, actor_id: int, before: int, after: in
 def adjust_stock(item_id: ReservationId, adjustment: StockAdjustment, admin: Admin):
     with connect() as db:
         item = db.execute(
-            "SELECT id, name, total_quantity FROM items WHERE id = %s FOR UPDATE", (item_id,)
+            "SELECT id, name, total_quantity, is_room_key FROM items WHERE id = %s FOR UPDATE", (item_id,)
         ).fetchone()
         if item is None:
             raise HTTPException(404, "找不到指定物品。")
+        if item["is_room_key"]:
+            raise HTTPException(409, "教室鑰匙固定 1 把，無法調整。")
         updated_quantity = item["total_quantity"] + adjustment.delta
         if adjustment.delta == 0 or not 0 <= updated_quantity <= 100000:
             raise HTTPException(422, "增減量不可為零，且調整後庫存須介於 0 至 100000。")
@@ -379,7 +382,7 @@ def room_equipment(room_id: ReservationId, account: CurrentUser):
             raise HTTPException(404, "找不到指定教室")
         required = db.execute(
             """
-            SELECT r.item_id, r.quantity, i.name, i.is_active, i.total_quantity
+            SELECT r.item_id, r.quantity, i.name, i.is_active, i.total_quantity, i.is_room_key
             FROM room_required_items AS r JOIN items AS i ON i.id = r.item_id
             WHERE r.room_id = %s ORDER BY r.item_id
             """,
@@ -393,11 +396,13 @@ def set_required_item(room_id: ReservationId, item_id: ReservationId, payload: R
     with connect() as db:
         _require_room(db, room_id, lock="FOR UPDATE")
         item = db.execute(
-            "SELECT dedicated_room_id, total_quantity, is_active FROM items WHERE id = %s FOR UPDATE",
+            "SELECT dedicated_room_id, total_quantity, is_active, is_room_key FROM items WHERE id = %s FOR UPDATE",
             (item_id,),
         ).fetchone()
         if item is None:
             raise HTTPException(404, "找不到指定物品。")
+        if item["is_room_key"]:
+            raise HTTPException(409, "教室鑰匙固定 1 把，無法調整。")
         if item["dedicated_room_id"] not in (None, room_id):
             raise HTTPException(409, "此物品專屬於另一間教室。")
         if not item["is_active"] or payload.quantity > item["total_quantity"]:
@@ -419,6 +424,12 @@ def set_required_item(room_id: ReservationId, item_id: ReservationId, payload: R
 def remove_required_item(room_id: ReservationId, item_id: ReservationId, admin: Admin):
     with connect() as db:
         _require_room(db, room_id, lock="FOR UPDATE")
+        fixed = db.execute(
+            "SELECT id FROM items WHERE id=%s AND dedicated_room_id=%s AND is_room_key",
+            (item_id, room_id),
+        ).fetchone()
+        if fixed:
+            raise HTTPException(409, "教室鑰匙固定 1 把，無法調整。")
         db.execute("DELETE FROM room_required_items WHERE room_id=%s AND item_id=%s", (room_id, item_id))
 
 
@@ -893,7 +904,7 @@ def checkout_reservation(reservation_id: ReservationId, admin: Admin):
     with connect() as db:
         target = db.execute(
             """
-            SELECT id, status, checked_out_at, returned_at
+            SELECT id, room_id, status, checked_out_at, returned_at
             FROM reservations
             WHERE id = %s
             FOR UPDATE
@@ -906,6 +917,33 @@ def checkout_reservation(reservation_id: ReservationId, admin: Admin):
             raise HTTPException(409, "僅已核准的預約可辦理領用登記")
         if target["checked_out_at"] is not None:
             raise HTTPException(409, "此預約已完成領用登記，不可重複領用")
+
+        # Serialize physical handovers of the same key, including different bookings.
+        key = db.execute(
+            "SELECT id FROM items WHERE dedicated_room_id = %s AND is_room_key FOR UPDATE",
+            (target["room_id"],),
+        ).fetchone()
+        if key:
+            outstanding = db.execute(
+                """
+                SELECT r.id FROM reservation_items ri
+                JOIN reservations r ON r.id = ri.reservation_id
+                WHERE ri.item_id = %s AND r.id <> %s
+                  AND r.checked_out_at IS NOT NULL AND r.returned_at IS NULL
+                LIMIT 1
+                """,
+                (key["id"], reservation_id),
+            ).fetchone()
+            if outstanding:
+                raise HTTPException(409, f"教室鑰匙尚未歸還（借用紀錄 #{outstanding['id']}）。")
+            # Approved bookings made before key provisioning may have no key line.
+            db.execute(
+                """
+                INSERT INTO reservation_items (reservation_id, item_id, quantity)
+                VALUES (%s, %s, 1) ON CONFLICT DO NOTHING
+                """,
+                (reservation_id, key["id"]),
+            )
 
         updated = db.execute(
             """

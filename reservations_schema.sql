@@ -79,6 +79,7 @@ CREATE INDEX IF NOT EXISTS reservations_status_date_idx
 CREATE INDEX IF NOT EXISTS reservation_items_item_idx
     ON reservation_items (item_id);
 ALTER TABLE items ADD COLUMN IF NOT EXISTS dedicated_room_id bigint REFERENCES rooms (id);
+ALTER TABLE items ADD COLUMN IF NOT EXISTS is_room_key boolean NOT NULL DEFAULT false;
 
 CREATE TABLE IF NOT EXISTS room_required_items (
     room_id bigint NOT NULL REFERENCES rooms (id) ON DELETE CASCADE,
