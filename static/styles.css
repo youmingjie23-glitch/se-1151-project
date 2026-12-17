@@ -552,6 +552,13 @@ textarea:focus {
 }
 .room-photo-controls output { margin-inline-start: auto; font-variant-numeric: tabular-nums; }
 .record-review-filters > button { margin-inline-start: auto; }
+@media (max-width: 540px) {
+  .record-review-filters { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; }
+  .record-review-filters > label,
+  .record-review-filters > #admin-all-room-filter { grid-column: 1 / -1; }
+  .record-review-filters > button { grid-column: 2; grid-row: 2; }
+  .record-review-filters > select { width: 100%; min-width: 0; }
+}
 .record-lifecycle-filters { margin-top: 18px; }
 .record-lifecycle-filters h3 { margin: 0 0 .65rem; font-size: 1rem; }
 .record-quick-filters .suite-action { display: inline-flex; align-items: center; gap: .5rem; }
