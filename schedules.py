@@ -39,6 +39,7 @@ class AdminScheduleCreate(ScheduleCreate):
 
 class Schedule(AdminScheduleCreate):
     id: int
+    semester_series_id: int | None = None
 
 
 class AdminSchedule(Schedule):
@@ -84,6 +85,7 @@ class ReservationOverlap(BaseModel):
 
 class WeekSchedule(BaseModel):
     id: int
+    semester_series_id: int | None = None
     title: str
     teacher_username: str
     class_date: date
@@ -128,7 +130,7 @@ def list_admin_schedules(admin: Admin):
         return db.execute(
             """
             SELECT s.id, s.title, s.teacher_id, s.class_date, s.start_time, s.end_time,
-                   s.preferred_room_id, s.official_course_id,
+                   s.preferred_room_id, s.official_course_id, s.semester_series_id,
                    u.username AS teacher_username,
                    r.code AS preferred_room_code, r.name AS preferred_room_name,
                    c.course_code AS official_course_code, c.section AS official_course_section,
@@ -201,7 +203,7 @@ def list_week_schedules(
         return db.execute(
             """
             SELECT s.id, s.title, u.username AS teacher_username,
-                   s.class_date, s.start_time, s.end_time,
+                   s.class_date, s.start_time, s.end_time, s.semester_series_id,
                    CASE WHEN r.id IS NOT NULL THEN
                        json_build_object('id', r.id, 'code', r.code, 'name', r.name)
                    END AS preferred_room,
@@ -234,7 +236,7 @@ def list_my_schedules(teacher: Annotated[Account, Depends(require_teacher)]):
             SELECT id, title, teacher_id, class_date, start_time, end_time,
                    preferred_room_id, official_course_id
             FROM course_schedules
-            WHERE teacher_id = %s
+            WHERE teacher_id = %s AND semester_series_id IS NULL
             ORDER BY class_date, start_time, id
             """,
             (teacher.id,),
@@ -335,6 +337,9 @@ def apply_schedule_patch(schedule_id: int, changes: SchedulePatch, *, owner_id: 
 
             if "teacher_id" in fields:
                 require_assignable_teacher(db, updated.teacher_id)
+
+            if owner_id is None:
+                db.execute("SELECT set_config('se1151.admin_schedule_edit', 'yes', true)")
 
             return db.execute(
                 """

@@ -192,7 +192,8 @@ textarea:focus {
 .room-picker-row select,
 .filter-row select {
   width: auto;
-  min-width: 150px;
+  min-width: min(150px, 100%);
+  max-width: 100%;
 }
 
 .inline-label {
@@ -337,10 +338,13 @@ textarea:focus {
 }
 
 .record-card {
+  min-width: 0;
   border: 1px solid var(--border);
   border-radius: 8px;
-  padding: 14px 16px;
+  padding: clamp(12px, 3vw, 20px);
   background: #fff;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
 }
 
 .record-top {
@@ -349,12 +353,33 @@ textarea:focus {
   align-items: flex-start;
   gap: 10px;
   flex-wrap: wrap;
-  margin-bottom: 8px;
+  margin-bottom: 16px;
+}
+
+.record-summary {
+  flex: 1 1 240px;
+  min-width: 0;
 }
 
 .record-title {
+  margin: 0;
   font-weight: 700;
-  font-size: 15px;
+  font-size: 20px;
+}
+
+.record-time,
+.record-purpose {
+  font-size: 18px;
+}
+
+.record-purpose {
+  margin-bottom: 16px;
+}
+
+.record-purpose p,
+.record-meta dd {
+  margin: 4px 0 0;
+  white-space: pre-wrap;
 }
 
 .badges-row {
@@ -369,6 +394,11 @@ textarea:focus {
   font-weight: 700;
   padding: 2px 9px;
   border-radius: 999px;
+}
+
+.record-card .badge {
+  font-size: 16px;
+  padding: 3px 12px;
 }
 
 .badge-pending {
@@ -393,19 +423,49 @@ textarea:focus {
 
 .record-meta {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-  gap: 6px 14px;
-  font-size: 13px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 24px;
+  font-size: 16px;
   color: var(--text);
-  margin-bottom: 8px;
+  margin: 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.record-meta dt {
+  font-weight: 700;
+}
+
+.record-meta-wide {
+  grid-column: 1 / -1;
+}
+
+.record-reference {
+  margin-top: 12px;
+  font-size: 16px;
+  color: var(--muted);
 }
 
 .record-items {
-  font-size: 13px;
-  background: #f8fafc;
-  padding: 8px 10px;
+  font-size: 16px;
+  background: var(--suite-soft);
+  padding: 10px 12px;
   border-radius: 6px;
-  margin-bottom: 8px;
+  margin-bottom: 16px;
+}
+
+@media (max-width: 640px) {
+  .record-top {
+    flex-direction: column;
+  }
+
+  .record-summary {
+    flex-basis: auto;
+  }
+
+  .record-meta {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .admin-actions {
@@ -422,3 +482,110 @@ textarea:focus {
   flex: 1;
   min-width: 200px;
 }
+
+.room-equipment { padding: .75rem; border: 1px solid var(--suite-line); border-radius: .65rem; }
+.room-equipment h3 { margin: 0 0 .35rem; font-size: 1rem; }
+.room-equipment p, .room-equipment ul { margin: 0 0 .6rem; }
+.room-equipment li small { margin-inline-start: .6rem; }
+.item-availability { grid-column: 1 / -1; }
+.item-availability:empty, #borrow-availability-status:empty { display: none; }
+.inventory-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin-block: 1rem; }
+.inventory-grid form, #inventory-required { padding: .85rem; border: 1px solid var(--suite-line); border-radius: .65rem; }
+.inventory-grid h3, #inventory-required h3 { margin: 0; }
+.inventory-table-wrap { overflow-x: auto; }
+.inventory-table { width: 100%; border-collapse: collapse; text-align: start; }
+.inventory-table :is(th, td) { padding: .55rem .65rem; text-align: start; border-bottom: 1px solid var(--suite-line); }
+#inventory-room-items li { margin-bottom: .3rem; }
+#inventory-room-items button { margin-inline-start: .65rem; }
+@media (max-width: 640px) {
+  .inventory-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+:root[data-theme="dark"] {
+  --success: #83eac1; --success-bg: #17372f;
+  --danger: #ffb7b4; --danger-bg: #412630;
+  --warning: #fbd49d; --warning-bg: #392c21;
+  --info: #acdfff; --info-bg: #233346;
+}
+[data-theme="dark"] :is(.day-col, .items-box, .record-card, .slot-card, .auth-card) {
+  background: var(--suite-surface);
+  border-color: var(--suite-line);
+  color: var(--suite-ink);
+}
+[data-theme="dark"] .record-items { background: var(--suite-soft); color: var(--suite-ink); }
+[data-theme="dark"] .slot-card.mine { background: var(--suite-soft); }
+[data-theme="dark"] :is(.btn-outline, .filter-row select) {
+  color: var(--suite-ink);
+  background: var(--suite-surface);
+  border-color: var(--suite-line);
+}
+[data-theme="dark"] .btn-outline:hover:not(:disabled) { background: var(--suite-soft); }
+
+.room-photo-preview { width: min(100%, 32rem); }
+.room-photo-preview [hidden] { display: none; }
+.room-photo-frame {
+  aspect-ratio: 16 / 9;
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: var(--suite-soft);
+  border: 1px solid var(--suite-line);
+  border-radius: .65rem;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.room-photo-frame img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.room-photo-frame p { margin: 1rem; text-align: center; }
+.room-photo-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .35rem;
+  margin-top: .5rem;
+}
+.room-photo-controls output { margin-inline-start: auto; font-variant-numeric: tabular-nums; }
+.record-review-filters > button { margin-inline-start: auto; }
+@media (max-width: 540px) {
+  .record-review-filters { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; }
+  .record-review-filters > label,
+  .record-review-filters > #admin-all-room-filter { grid-column: 1 / -1; }
+  .record-review-filters > button { grid-column: 2; grid-row: 2; }
+  .record-review-filters > select { width: 100%; min-width: 0; }
+}
+.record-lifecycle-filters { margin-top: 18px; }
+.record-lifecycle-filters h3 { margin: 0 0 .65rem; font-size: 1rem; }
+.record-quick-filters .suite-action { display: inline-flex; align-items: center; gap: .5rem; }
+
+.record-quick-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  margin-bottom: 1rem;
+}
+
+.se-suite .record-quick-filters [aria-pressed="true"] {
+  background: var(--suite-primary);
+  border-color: var(--suite-primary);
+  color: #fff;
+  font-weight: 700;
+}
+
+.record-filter-count {
+  min-width: 1.6em;
+  padding-inline: .3em;
+  border-radius: 999px;
+  background: var(--suite-soft);
+  color: var(--suite-ink);
+  font-size: .85em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.record-quick-filters [aria-pressed="true"] .record-filter-count { background: #fff; color: #173c38; }
+.record-return-time { display: block; margin-top: .25rem; }

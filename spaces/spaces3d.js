@@ -273,6 +273,7 @@ export function createFloorMap3DViewer({
   getRoomName,
   translate,
   getTheme,
+  matchesSlot,
   onRoomClick,
   onEmptyDblClick,
   onStateChange,
@@ -719,6 +720,7 @@ export function createFloorMap3DViewer({
       }
 
       for (const entry of fg.userData.roomItems) {
+        entry.mesh.visible = matchesSlot(entry.slot);
         const isHov = hoveredRoom === entry;
         const baseColor = new THREE.Color(getRoomColor(entry, pal));
         if (isHov && selectedRoom !== entry) {
@@ -740,7 +742,7 @@ export function createFloorMap3DViewer({
 
         const h = getEffectiveRoomHeight(entry);
         entry.mesh.scale.z = h;
-        entry.labelMesh.visible = showLabels;
+        entry.labelMesh.visible = showLabels && entry.mesh.visible;
         if (showLabels) {
           updateLabelColor(entry.labelMesh, getRoomLabelColor(entry, pal));
         }
@@ -951,7 +953,7 @@ export function createFloorMap3DViewer({
     const candidates = viewMode === "single"
       ? floorGroups[activeFloorIdx].userData.roomItems.map((r) => r.mesh)
       : interactiveMeshes;
-    const hits = raycaster.intersectObjects(candidates, false);
+    const hits = raycaster.intersectObjects(candidates.filter(mesh => mesh.visible), false);
     return hits.length ? hits[0].object.userData.roomEntry : null;
   }
 

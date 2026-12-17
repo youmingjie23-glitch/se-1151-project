@@ -14,9 +14,45 @@ const suiteAuth = (() => {
     </div>
   `;
   header.querySelector(`a[href="${header.dataset.suiteHeader}"]`).setAttribute("aria-current", "page");
+  const scrollTop = () => Math.max(0, window.scrollY);
+  let lastScroll = scrollTop();
+  let distance = 0;
+  let framePending = false;
+  const openHeaderControls = CSS.supports("selector(select:open)")
+    ? ':focus-visible, [aria-expanded="true"], select:open'
+    : ':focus-visible, [aria-expanded="true"]';
+  window.addEventListener("scroll", () => {
+    if (framePending) return;
+    framePending = true;
+    requestAnimationFrame(() => {
+      framePending = false;
+      const position = scrollTop();
+      const change = position - lastScroll;
+      lastScroll = position;
+      if (position < header.offsetHeight || header.querySelector(openHeaderControls) ||
+          document.querySelector(".suite-login-dialog[open], .suite-notification-dialog[open], .suite-review-dialog[open]")) {
+        distance = 0;
+        header.classList.remove("is-scroll-hidden");
+        return;
+      }
+      if (change === 0) return;
+      distance = Math.sign(distance) === Math.sign(change) ? distance + change : change;
+      if (distance >= 24) {
+        header.classList.add("is-scroll-hidden");
+        distance = 0;
+      } else if (distance <= -14) {
+        header.classList.remove("is-scroll-hidden");
+        distance = 0;
+      }
+    });
+  }, {passive: true});
+
   const controls = document.querySelector("[data-suite-auth]");
   controls.classList.add("suite-auth-actions");
   controls.innerHTML = `
+    <button id="btn-theme-toggle" class="suite-auth-button" type="button" aria-label="深色模式" aria-pressed="false">
+      <span aria-hidden="true">☾</span>
+    </button>
     <span class="suite-account" hidden></span>
     <button class="suite-auth-button" type="button" data-review-accounts hidden>帳號審核</button>
     <span class="suite-session-pending" role="status"${checking ? "" : " hidden"}>正在確認登入狀態…</span>
@@ -24,6 +60,16 @@ const suiteAuth = (() => {
     <button class="suite-auth-button" type="button" data-suite-logout hidden>登出</button>
     <span class="suite-auth-error" role="status" hidden></span>
   `;
+
+  const themeToggle = controls.querySelector("#btn-theme-toggle");
+  const syncThemeToggle = () => {
+    const dark = suiteTheme.current() === "dark";
+    themeToggle.setAttribute("aria-pressed", String(dark));
+    themeToggle.firstElementChild.textContent = dark ? "☀" : "☾";
+  };
+  themeToggle.addEventListener("click", () => suiteTheme.toggle());
+  document.addEventListener("suite-theme-change", syncThemeToggle);
+  syncThemeToggle();
 
   const dialog = document.createElement("dialog");
   dialog.className = "suite-login-dialog";
@@ -51,6 +97,7 @@ const suiteAuth = (() => {
   const pending = controls.querySelector(".suite-session-pending");
 
   const reviewButton = controls.querySelector("[data-review-accounts]");
+  suiteNotifications.mount(controls);
   const reviewDialog = document.createElement("dialog");
   reviewDialog.className = "suite-confirm-dialog suite-review-dialog";
   reviewDialog.setAttribute("aria-labelledby", "suite-review-title");
@@ -82,11 +129,13 @@ const suiteAuth = (() => {
 
   function reviewActions(applicant, row) {
     const actions = document.createElement("div");
-    actions.className = "suite-action-row";
+    actions.className = "suite-action-row suite-review-actions";
     const addAction = (label, status, asTeacher = false) => {
       const button = document.createElement("button");
       button.type = "button";
-      button.className = "suite-action";
+      button.className = status === "approved"
+        ? "suite-action suite-action--primary"
+        : "suite-action suite-action--delete";
       button.textContent = label;
       actions.append(button);
       button.onclick = async () => {
@@ -98,7 +147,9 @@ const suiteAuth = (() => {
             method: "PATCH",
             body: JSON.stringify({status, approve_as_teacher: asTeacher}),
           });
+          const next = row.nextElementSibling || row.previousElementSibling;
           row.remove();
+          (next || reviewDialog.querySelector('form button')).focus();
           if (!reviewList.childElementCount) reviewStatus.textContent = "目前沒有待審帳號。";
         } catch {
           reviewStatus.textContent = "無法完成帳號審核，請重試。";
@@ -106,7 +157,7 @@ const suiteAuth = (() => {
         }
       };
     };
-    addAction("核准為一般使用者", "approved");
+    addAction(applicant.requested_role === "teacher" ? "核准為一般使用者" : "核准", "approved");
     if (applicant.requested_role === "teacher") addAction("核准為教師", "approved", true);
     addAction("退件", "rejected");
     return actions;
@@ -122,18 +173,30 @@ const suiteAuth = (() => {
       for (const applicant of applicants) {
         const row = document.createElement("li");
         row.dataset.applicantId = applicant.id;
+        row.tabIndex = -1;
+        const applicantInfo = document.createElement("div");
+        applicantInfo.className = "suite-review-applicant";
         const name = document.createElement("strong");
         name.textContent = applicant.username;
         name.dataset.originalText = "";
         const requestedRole = document.createElement("p");
-        requestedRole.textContent = requestedLabels[applicant.requested_role] ?? "未填寫";
+        const role = document.createElement("span");
+        role.textContent = requestedLabels[applicant.requested_role] ?? "未填寫";
         const label = document.createElement("span");
         label.textContent = "申請身分";
-        requestedRole.prepend(label, " · ");
-        row.append(name, requestedRole, reviewActions(applicant, row));
+        requestedRole.append(label, ": ", role);
+        applicantInfo.append(name, requestedRole);
+        row.append(applicantInfo, reviewActions(applicant, row));
         reviewList.append(row);
       }
       reviewStatus.textContent = applicants.length ? "" : "目前沒有待審帳號。";
+      const requested = new URLSearchParams(location.search).get("account_review");
+      const target = Array.from(reviewList.children).find(row => row.dataset.applicantId === requested);
+      if (target) {
+        target.classList.add("suite-review-target");
+        target.focus({preventScroll: true});
+        target.scrollIntoView({block: "nearest"});
+      }
     } catch {
       reviewStatus.textContent = "無法載入待審帳號。";
     } finally {
@@ -152,6 +215,13 @@ const suiteAuth = (() => {
     account.title = account.textContent;
     account.hidden = !user;
     reviewButton.hidden = user?.role !== "admin";
+    suiteNotifications.render(user);
+    if (!reviewButton.hidden) {
+      const target = new URL(location.href);
+      if (target.searchParams.has("account_review")) {
+        if (!reviewDialog.open) reviewButton.click();
+      }
+    }
     if (reviewButton.hidden && reviewDialog.open) reviewDialog.close();
     pending.hidden = true;
     if (guest) guest.hidden = Boolean(user);

@@ -78,3 +78,25 @@ CREATE INDEX IF NOT EXISTS reservations_status_date_idx
 
 CREATE INDEX IF NOT EXISTS reservation_items_item_idx
     ON reservation_items (item_id);
+ALTER TABLE items ADD COLUMN IF NOT EXISTS dedicated_room_id bigint REFERENCES rooms (id);
+
+CREATE TABLE IF NOT EXISTS room_required_items (
+    room_id bigint NOT NULL REFERENCES rooms (id) ON DELETE CASCADE,
+    item_id bigint PRIMARY KEY REFERENCES items (id),
+    quantity integer NOT NULL CHECK (quantity BETWEEN 1 AND 100000)
+);
+
+CREATE INDEX IF NOT EXISTS room_required_items_room_idx ON room_required_items (room_id);
+
+CREATE TABLE IF NOT EXISTS item_stock_changes (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    item_id bigint NOT NULL REFERENCES items (id),
+    changed_by bigint NOT NULL REFERENCES users (id),
+    changed_at timestamptz NOT NULL DEFAULT now(),
+    previous_quantity integer NOT NULL CHECK (previous_quantity >= 0),
+    new_quantity integer NOT NULL CHECK (new_quantity >= 0),
+    delta integer GENERATED ALWAYS AS (new_quantity - previous_quantity) STORED,
+    reason text NOT NULL CHECK (length(btrim(reason)) BETWEEN 1 AND 500)
+);
+
+CREATE INDEX IF NOT EXISTS item_stock_changes_item_idx ON item_stock_changes (item_id, id DESC);
