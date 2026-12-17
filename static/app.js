@@ -30,8 +30,6 @@
     weeklyCalendar: document.getElementById("weekly-calendar"),
     reservationForm: document.getElementById("reservation-form"),
     formDate: document.getElementById("form-date"),
-    formStartTime: document.getElementById("form-start-time"),
-    formEndTime: document.getElementById("form-end-time"),
     formPurpose: document.getElementById("form-purpose"),
     addItemRowBtn: document.getElementById("add-item-row-btn"),
     selectedItemsContainer: document.getElementById("selected-items-container"),
@@ -175,11 +173,11 @@
     });
 
     if (panelId === "panel-my") {
-      loadMyReservations();
+      return loadMyReservations();
     } else if (panelId === "panel-admin") {
-      loadAdminPending();
+      return loadAdminPending();
     } else if (panelId === "panel-schedule") {
-      loadWeeklySchedule();
+      return loadWeeklySchedule();
     }
   }
 
@@ -194,7 +192,8 @@
     if (subpanelId === "admin-pending") loadAdminPending();
     if (subpanelId === "admin-checkout") loadAdminCheckout();
     if (subpanelId === "admin-return") loadAdminReturn();
-    if (subpanelId === "admin-all") loadAdminAll();
+    if (subpanelId === "admin-all") return loadAdminAll();
+    if (subpanelId === "admin-inventory") inventory.loadAdmin();
   }
 
   async function loadInitialData() {
@@ -212,8 +211,10 @@
       el.weeklyRoomSelect.value = requestedRoom;
       el.formRoomSelect.value = requestedRoom;
     }
+    refreshRoomPhotos();
     renderAvailableItemsHint();
-    await Promise.all([loadWeeklySchedule(), loadMyReservations()]);
+    document.getElementById("inventory-period").elements.on_date.value = el.formDate.value;
+    await Promise.all([loadWeeklySchedule(), loadMyReservations(), inventory.loadRoom(), inventory.loadBorrowAvailability()]);
     if (state.user && state.user.role === "admin") {
       await loadAdminPending();
     }
@@ -252,15 +253,10 @@
   }
 
   function renderAvailableItemsHint() {
-    if (state.items.length === 0) {
-      suiteI18n.clearLocalized(el.availableItemsHint);
-      el.availableItemsHint.textContent = "目前尚無開放借用的物品（可先匯入 reservations_seed.sql 或由管理員建立）。";
-      el.addItemRowBtn.disabled = true;
-      return;
-    }
-    el.addItemRowBtn.disabled = false;
-    suiteI18n.localized(el.availableItemsHint, language => suiteI18n.text("可借用物品庫存：") +
-      state.items.map(it => `${suiteI18n.name("item", it, language)} × ${it.total_quantity}`).join(language === "en" ? ", " : "、"));
+    const noItems = state.items.length === 0;
+    el.addItemRowBtn.disabled = noItems;
+    el.availableItemsHint.hidden = !noItems;
+    el.availableItemsHint.textContent = noItems ? "目前尚無開放借用的物品（可先匯入 reservations_seed.sql 或由管理員建立）。" : "";
   }
 
   function addItemRow() {
@@ -274,7 +270,7 @@
     state.items.forEach((it) => {
       const opt = document.createElement("option");
       opt.value = String(it.id);
-      suiteI18n.localized(opt, language => `${suiteI18n.name("item", it, language)} (${suiteI18n.text("庫存")} ${it.total_quantity})`);
+      suiteI18n.localized(opt, language => suiteI18n.name("item", it, language));
       select.appendChild(opt);
     });
 
@@ -291,8 +287,12 @@
     removeBtn.textContent = "移除";
     removeBtn.addEventListener("click", () => row.remove());
 
-    row.append(select, qtyInput, removeBtn);
+    const availability = document.createElement("small");
+    availability.dataset.itemAvailability = "";
+    availability.className = "item-availability";
+    row.append(select, qtyInput, removeBtn, availability);
     el.selectedItemsContainer.appendChild(row);
+    inventory.paintBorrowCounts();
   }
 
   async function loadWeeklySchedule() {
@@ -367,7 +367,7 @@
         timeDiv.textContent = `${formatTimeShort(preference.start_time)} - ${formatTimeShort(preference.end_time)}`;
         const meta = document.createElement("div");
         meta.className = "slot-meta";
-        meta.textContent = preference.overlaps_approved_reservation
+        meta.textContent = preference.occupied ? "學期排課（教室已占用）" : preference.overlaps_approved_reservation
           ? "排課志願（未確定占用）｜與已核准借用重疊"
           : "排課志願（未確定占用）";
         card.append(timeDiv, meta);
@@ -388,14 +388,26 @@
   function buildRecordCard(rec, mode = "user") {
     const card = document.createElement("div");
     card.className = "record-card";
+    card.dataset.reservationId = rec.id;
 
     const top = document.createElement("div");
     top.className = "record-top";
 
-    const title = document.createElement("div");
+    const summary = document.createElement("div");
+    summary.className = "record-summary";
+    const title = document.createElement("h3");
     title.className = "record-title";
     const room = {id: rec.room_id, code: rec.room_code, name: rec.room_name, official_name_en: rec.room_official_name_en, name_zh_hant: rec.room_name_zh_hant};
-    suiteI18n.localized(title, language => `#${rec.id}｜${suiteI18n.name("room", room, language)}｜${rec.reservation_date} ${formatTimeShort(rec.start_time)}–${formatTimeShort(rec.end_time)}`);
+    suiteI18n.localized(title, language => {
+      const name = suiteI18n.name("room", room, language);
+      const code = room.code;
+      if (!code || name === code || name.endsWith(`（${code}）`) || name.endsWith(`(${code})`) || name.split(/\s+/).includes(code)) return name;
+      return language === "en" ? `${name} (${code})` : `${name}（${code}）`;
+    });
+    const time = document.createElement("div");
+    time.className = "record-time";
+    time.textContent = `${rec.reservation_date} ${formatTimeShort(rec.start_time)}–${formatTimeShort(rec.end_time)}`;
+    summary.append(title, time);
 
     const badges = document.createElement("div");
     badges.className = "badges-row";
@@ -408,51 +420,75 @@
       badges.appendChild(createBadge("已領用", "badge-info"));
     }
 
-    top.append(title, badges);
+    const lifecycle = returnCategory(rec);
+    if (lifecycle === "out" || lifecycle === "returned") {
+      const due = new Date(`${rec.reservation_date}T${rec.end_time}+08:00`);
+      const line = document.createElement("strong");
+      line.className = "record-return-time";
+      suiteI18n.localized(line, lang => {
+        const returned = lifecycle === "returned";
+        const timestamp = returned ? new Date(rec.returned_at) : due;
+        const formatted = new Intl.DateTimeFormat(lang, {
+          dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Taipei",
+        }).format(timestamp);
+        return suiteI18n.text(returned ? "實際歸還時間" : "應還時間") + " · " + formatted;
+      });
+      summary.append(line);
+      if (lifecycle === "out" && due.getTime() < Date.now()) {
+        badges.appendChild(createBadge("逾期", "badge-rejected"));
+      }
+    }
+    top.append(summary, badges);
     card.appendChild(top);
 
-    const meta = document.createElement("div");
-    meta.className = "record-meta";
-    const note = (label, field, fallback) => suiteI18n.localized(document.createElement("div"), language =>
-      `${suiteI18n.text(label)} ${suiteI18n.demoNote(rec.id, field, rec[field], language) || suiteI18n.text(fallback)}`);
-    const metaFields = [
-      `申請人：${rec.username}`,
-      note("事由：", "purpose", "（未填寫）"),
-      `申請時間：${formatDateTime(rec.created_at)}`,
-      `審核紀錄：${
-        rec.reviewed_at
-          ? `${rec.reviewed_by_username || rec.reviewed_by}（${formatDateTime(rec.reviewed_at)}）`
-          : "尚未審核"
-      }`,
-      note("審核意見：", "review_comment", "—"),
-      `領用紀錄：${
-        rec.checked_out_at
-          ? `${rec.checked_out_by_username || rec.checked_out_by}（${formatDateTime(rec.checked_out_at)}）`
-          : "尚未領用"
-      }`,
-      `歸還紀錄：${
-        rec.returned_at
-          ? `${rec.returned_by_username || rec.returned_by}（${formatDateTime(rec.returned_at)}）`
-          : "尚未歸還"
-      }`,
-    ];
-    metaFields.forEach((txt) => {
-      if (txt instanceof Node) {
-        meta.appendChild(txt);
-        return;
-      }
-      const div = document.createElement("div");
-      div.textContent = txt;
-      meta.appendChild(div);
+    const purpose = document.createElement("div");
+    purpose.className = "record-purpose";
+    const purposeLabel = document.createElement("strong");
+    purposeLabel.textContent = "借用事由";
+    const note = (element, field, fallback) => suiteI18n.localized(element, language => {
+      const value = suiteI18n.demoNote(rec.id, field, rec[field], language);
+      return value?.trim() ? value : suiteI18n.text(fallback);
     });
-    card.appendChild(meta);
+    const purposeText = note(document.createElement("p"), "purpose", "未填寫");
+    purpose.append(purposeLabel, purposeText);
+
 
     const itemsBox = document.createElement("div");
     itemsBox.className = "record-items";
     suiteI18n.localized(itemsBox, language => rec.items?.length
       ? suiteI18n.text("借用物品：") + rec.items.map(it => `${suiteI18n.name("item", {id: it.item_id, name: it.item_name, name_en: it.item_name_en, name_zh_hant: it.item_name_zh_hant}, language)} × ${it.quantity}`).join(language === "en" ? ", " : "、")
       : suiteI18n.text("借用物品：無（僅借用空間）"));
-    card.appendChild(itemsBox);
+    card.append(itemsBox, purpose);
+
+    const meta = document.createElement("dl");
+    meta.className = "record-meta";
+    function addField(label, value, wide = false) {
+      const field = document.createElement("div");
+      if (wide) field.className = "record-meta-wide";
+      const term = document.createElement("dt");
+      term.textContent = label;
+      const description = document.createElement("dd");
+      if (value instanceof Node) description.appendChild(value);
+      else description.textContent = value;
+      field.append(term, description);
+      meta.appendChild(field);
+    }
+    addField("申請人", rec.username);
+    addField("申請時間", formatDateTime(rec.created_at));
+    addField("審核紀錄", rec.reviewed_at
+      ? `${rec.reviewed_by_username || rec.reviewed_by}（${formatDateTime(rec.reviewed_at)}）`
+      : "尚未審核");
+    addField("審核意見", note(document.createElement("div"), "review_comment", "—"), true);
+    addField("領用紀錄", rec.checked_out_at
+      ? `${rec.checked_out_by_username || rec.checked_out_by}（${formatDateTime(rec.checked_out_at)}）`
+      : "尚未領用");
+    addField("歸還紀錄", rec.returned_at
+      ? `${rec.returned_by_username || rec.returned_by}（${formatDateTime(rec.returned_at)}）`
+      : "尚未歸還");
+    const reference = document.createElement("div");
+    reference.className = "record-reference";
+    reference.textContent = `#${rec.id}`;
+    card.append(meta, reference);
 
     if (mode === "review") {
       const actions = document.createElement("div");
@@ -518,11 +554,87 @@
     records.forEach((rec) => container.appendChild(buildRecordCard(rec, mode)));
   }
 
+  function returnCategory(record) {
+    if (record.status !== "approved" || !record.items?.length) return null;
+    if (record.returned_at) return "returned";
+    return record.checked_out_at ? "out" : "waiting";
+  }
+
+  function createRecordFilters(container, emptyText) {
+    const section = document.createElement("section");
+    section.className = "record-lifecycle-filters";
+    const title = document.createElement("h3");
+    title.textContent = "物品領用與歸還";
+    title.id = container.id + "-filter-heading";
+    const toolbar = document.createElement("div");
+    toolbar.className = "record-quick-filters";
+    toolbar.setAttribute("role", "group");
+    toolbar.setAttribute("aria-labelledby", title.id);
+    section.append(title, toolbar);
+    container.before(section);
+    let selected = "all";
+    let rows = [];
+    let version = 0;
+    let signature = "";
+    const choices = [
+      ["all", "全部紀錄"],
+      ["waiting", "尚未領用"],
+      ["out", "尚未歸還"],
+      ["returned", "已歸還"],
+    ];
+    const buttons = choices.map(([key, label]) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "suite-action";
+      button.dataset.returnFilter = key;
+      const caption = document.createElement("span");
+      caption.textContent = label;
+      const count = document.createElement("span");
+      count.className = "record-filter-count";
+      button.append(caption, count);
+      button.onclick = () => {
+        selected = key;
+        draw();
+      };
+      toolbar.append(button);
+      return {key, button, count};
+    });
+
+    function draw() {
+      const groups = {all: rows, out: [], returned: [], waiting: []};
+      for (const row of rows) {
+        const key = returnCategory(row);
+        if (key) groups[key].push(row);
+      }
+      for (const {key, button, count} of buttons) {
+        count.textContent = String(groups[key].length);
+        button.setAttribute("aria-pressed", String(selected === key));
+      }
+      renderRecordList(container, groups[selected], emptyText);
+    }
+
+    draw();
+    return async path => {
+      const request = ++version;
+      const updated = await api(path);
+      if (request !== version || !state.user) return;
+      const overdue = updated.filter(row => returnCategory(row) === "out" &&
+        new Date(`${row.reservation_date}T${row.end_time}+08:00`).getTime() < Date.now()).map(row => row.id);
+      const nextSignature = JSON.stringify([updated, overdue]);
+      if (signature === nextSignature) return;
+      signature = nextSignature;
+      rows = updated;
+      draw();
+    };
+  }
+
+  const loadPersonalRecords = createRecordFilters(el.myReservationsList, "目前沒有符合條件的個人借用紀錄。");
+  const loadAllRecords = createRecordFilters(el.adminAllList, "查無任何借用紀錄。");
+
   async function loadMyReservations() {
     const status = el.myStatusFilter.value;
     const query = status ? `?status=${encodeURIComponent(status)}` : "";
-    const rows = await api(`/reservations/my${query}`);
-    renderRecordList(el.myReservationsList, rows, "目前沒有符合條件的個人借用紀錄。", "user");
+    await loadPersonalRecords(`/reservations/my${query}`);
   }
 
   async function loadAdminPending() {
@@ -549,8 +661,7 @@
       params.set("room_id", el.adminAllRoomFilter.value);
     }
     const qs = params.toString() ? `?${params.toString()}` : "";
-    const rows = await api(`/reservations/admin/all${qs}`);
-    renderRecordList(el.adminAllList, rows, "查無任何借用紀錄。", "user");
+    await loadAllRecords(`/reservations/admin/all${qs}`);
   }
 
   async function handleReview(reservationId, status, reviewComment) {
@@ -592,6 +703,27 @@
     }
   }
 
+  const borrowPeriods = createPeriodPicker(el.reservationForm);
+  const inventory = createBorrowingInventory(api, () => state.rooms, borrowPeriods.values, async () => {
+    state.items = await api("/reservations/items");
+    const supported = new Set(state.items.map(item => String(item.id)));
+    for (const row of el.selectedItemsContainer.querySelectorAll(".item-row")) {
+      const select = row.querySelector(".item-select");
+      if (!supported.has(select.value)) row.remove();
+      else for (const option of [...select.options]) {
+        if (!supported.has(option.value)) option.remove();
+      }
+    }
+    renderAvailableItemsHint();
+    await inventory.loadBorrowAvailability();
+  });
+
+  const loadRoomPhotos = createRoomPhotoPreview();
+  function refreshRoomPhotos() {
+    loadRoomPhotos(state.rooms.find(room => String(room.id) === el.formRoomSelect.value));
+  }
+  el.formRoomSelect.addEventListener("change", refreshRoomPhotos);
+
   // Event bindings
   document.querySelectorAll(".nav-btn").forEach((btn) => {
     btn.addEventListener("click", () => switchMainPanel(btn.dataset.panel));
@@ -603,6 +735,8 @@
 
   el.weeklyRoomSelect.addEventListener("change", () => {
     el.formRoomSelect.value = el.weeklyRoomSelect.value;
+    refreshRoomPhotos();
+    inventory.loadRoom();
     loadWeeklySchedule().catch((err) => showToast(err.message, "error"));
   });
 
@@ -623,14 +757,17 @@
 
   el.addItemRowBtn.addEventListener("click", addItemRow);
 
+  let bookingRequest;
+  let submittingReservation = false;
   el.reservationForm.addEventListener("submit", async (e) => {
     e.preventDefault();
+    if (submittingReservation) return;
     clearToast();
 
     const roomId = Number(el.formRoomSelect.value);
     const reservationDate = el.formDate.value;
-    const startTime = el.formStartTime.value;
-    const endTime = el.formEndTime.value;
+    const times = borrowPeriods.values();
+    if (!times) return;
     const purpose = el.formPurpose.value.trim();
 
     if (!roomId) {
@@ -651,24 +788,33 @@
       items.push({ item_id: itemId, quantity });
     }
 
+    const body = JSON.stringify({
+      room_id: roomId,
+      reservation_date: reservationDate,
+      ...times,
+      purpose,
+      items,
+    });
+    if (bookingRequest?.body !== body) bookingRequest = {body, key: crypto.randomUUID()};
+    const submit = el.reservationForm.querySelector('[type="submit"]');
+    submittingReservation = true;
+    submit.disabled = true;
     try {
       const created = await api("/reservations", {
         method: "POST",
-        body: JSON.stringify({
-          room_id: roomId,
-          reservation_date: reservationDate,
-          start_time: startTime,
-          end_time: endTime,
-          purpose,
-          items,
-        }),
+        headers: {"Idempotency-Key": bookingRequest.key},
+        body,
       });
+      bookingRequest = null;
       el.formPurpose.value = "";
       el.selectedItemsContainer.innerHTML = "";
       showToast(`已送出預約申請 #${created.id}（狀態：待審核）`, "success");
       await loadMyReservations();
     } catch (err) {
       showToast(err.message, "error");
+    } finally {
+      submittingReservation = false;
+      submit.disabled = false;
     }
   });
 
@@ -687,9 +833,53 @@
   el.refreshReturnBtn.addEventListener("click", () =>
     loadAdminReturn().catch((err) => showToast(err.message, "error"))
   );
+  for (const filter of [el.adminAllStatusFilter, el.adminAllRoomFilter]) {
+    filter.addEventListener("change", () => loadAdminAll().catch(err => showToast(err.message, "error")));
+  }
+  function refreshVisibleHistory() {
+    if (document.hidden || !state.user) return;
+    if (!document.getElementById("panel-my").classList.contains("hidden")) {
+      loadMyReservations().catch(() => {});
+    } else if (state.user.role === "admin" &&
+               !document.getElementById("panel-admin").classList.contains("hidden") &&
+               !document.getElementById("admin-all").classList.contains("hidden")) {
+      loadAdminAll().catch(() => {});
+    }
+  }
+  window.addEventListener("focus", refreshVisibleHistory);
+  setInterval(refreshVisibleHistory, 15000);
+
   el.refreshAllBtn.addEventListener("click", () =>
     loadAdminAll().catch((err) => showToast(err.message, "error"))
   );
+
+  async function followReservationNotice() {
+    const query = new URLSearchParams(location.search);
+    const id = query.get("reservation");
+    if (!id || !/^\d+$/.test(id)) return;
+    const reservation = await api(`/reservations/${id}`);
+    let list = el.myReservationsList;
+    if (query.has("pending") && state.user.role === "admin") {
+      await switchMainPanel("panel-admin");
+      if (reservation.status === "pending") list = el.adminPendingList;
+      else {
+        await switchAdminSubpanel("admin-all");
+        list = el.adminAllList;
+      }
+    } else {
+      await switchMainPanel("panel-my");
+    }
+    let card = list.querySelector(`[data-reservation-id="${id}"]`);
+    if (!card) {
+      card = buildRecordCard(reservation, list === el.adminPendingList ? "review" : "user");
+      list.querySelector(".empty-state")?.remove();
+      list.prepend(card);
+    }
+    card.classList.add("notification-target");
+    card.tabIndex = -1;
+    card.focus();
+    card.scrollIntoView({block: "center"});
+  }
 
   async function bootstrap() {
     if (!state.token) {
@@ -700,6 +890,7 @@
       state.user = await api("/auth/me");
       renderAuthState();
       await loadInitialData();
+      await followReservationNotice();
     } catch (error) {
       renderAuthState();
       showToast(error.message, "error");

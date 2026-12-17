@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
+  <script src="/static/suite-theme.js"></script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>空間／物品預約借用系統｜1151 SE 專題</title>
@@ -64,31 +65,41 @@
                 <span>借用教室</span>
                 <select id="form-room-select" required></select>
               </label>
+              <section id="room-photo-preview" class="room-photo-preview" aria-label="教室照片預覽" hidden>
+                <div class="room-photo-frame">
+                  <img alt="教室照片" draggable="false" hidden>
+                  <p role="status"></p>
+                </div>
+                <div class="room-photo-controls" hidden>
+                  <button class="suite-action" type="button">上一張</button>
+                  <button class="suite-action" type="button">暫停輪播</button>
+                  <button class="suite-action" type="button">下一張</button>
+                  <output aria-label="照片張數" aria-live="off"></output>
+                </div>
+              </section>
 
               <label class="field">
                 <span>借用日期</span>
                 <input id="form-date" type="date" required>
               </label>
 
-              <div class="grid-time">
-                <label class="field">
-                  <span>開始時間</span>
-                  <input id="form-start-time" type="time" required value="09:00">
-                </label>
-                <label class="field">
-                  <span>結束時間</span>
-                  <input id="form-end-time" type="time" required value="11:00">
-                </label>
-              </div>
+              <div data-period-picker></div>
 
               <label class="field">
                 <span>借用事由（選填）</span>
                 <input id="form-purpose" type="text" maxlength="200" placeholder="例如：軟體工程專題小組討論">
               </label>
 
+              <section class="room-equipment" aria-labelledby="equipment-heading">
+                <h3 id="equipment-heading">教室內建設備</h3>
+                <p id="room-equipment-text" role="status"></p>
+                <h3>必借物品</h3>
+                <ul id="room-required-items"></ul>
+              </section>
+              <p id="borrow-availability-status" role="status"></p>
               <div class="items-box">
                 <div class="items-box-header">
-                  <span>借用物品（可多選）</span>
+                  <span>加借物品（可多選）</span>
                   <button id="add-item-row-btn" type="button" class="suite-action suite-action--primary">+ 新增物品</button>
                 </div>
                 <div id="selected-items-container" class="selected-items-list"></div>
@@ -109,17 +120,17 @@
               <h2>我的借用紀錄</h2>
               <p class="hint">檢視本人提出的所有預約申請、審核意見、物品與領用歸還狀態。</p>
             </div>
-            <div class="filter-row">
-              <label class="inline-label" for="my-status-filter">狀態篩選：</label>
+          </div>
+            <div class="filter-row record-review-filters">
+              <label class="inline-label" for="my-status-filter">申請審核狀態</label>
               <select id="my-status-filter">
-                <option value="">全部</option>
+                <option value="">全部審核狀態</option>
                 <option value="pending">待審核</option>
                 <option value="approved">已通過</option>
                 <option value="rejected">已退件</option>
               </select>
               <button id="refresh-my-btn" type="button" class="btn btn-outline">重新整理</button>
             </div>
-          </div>
           <div id="my-reservations-list" class="record-list"></div>
         </section>
       </div>
@@ -131,6 +142,7 @@
           <button type="button" class="subtab-btn" data-admin-tab="admin-checkout">領用登記</button>
           <button type="button" class="subtab-btn" data-admin-tab="admin-return">歸還登記</button>
           <button type="button" class="subtab-btn" data-admin-tab="admin-all">全部借用紀錄</button>
+          <button type="button" class="subtab-btn" data-admin-tab="admin-inventory">物品庫存</button>
         </div>
 
         <section id="admin-pending" class="card admin-subpanel">
@@ -172,9 +184,11 @@
               <h2>全部借用紀錄查詢</h2>
               <p class="hint">管理員可依狀態與教室篩選所有人的預約申請與借還歷程。</p>
             </div>
-            <div class="filter-row">
+          </div>
+            <div class="filter-row record-review-filters">
+              <label class="inline-label" for="admin-all-status-filter">申請審核狀態</label>
               <select id="admin-all-status-filter">
-                <option value="">全部狀態</option>
+                <option value="">全部審核狀態</option>
                 <option value="pending">待審核</option>
                 <option value="approved">已通過</option>
                 <option value="rejected">已退件</option>
@@ -182,18 +196,72 @@
               <select id="admin-all-room-filter">
                 <option value="">全部教室</option>
               </select>
-              <button id="refresh-all-btn" type="button" class="btn btn-outline">查詢</button>
+              <button id="refresh-all-btn" type="button" class="btn btn-outline">重新整理</button>
+            </div>
+          <div id="admin-all-list" class="record-list"></div>
+        </section>
+        <section id="admin-inventory" class="card admin-subpanel hidden">
+          <h2>物品庫存</h2>
+          <div class="inventory-grid">
+            <form id="inventory-period" class="form-stack">
+              <label>借用日期<input name="on_date" type="date" required></label>
+              <label>開始時間<input name="start_time" type="time" required value="09:00"></label>
+              <label>結束時間<input name="end_time" type="time" required value="11:00"></label>
+              <button class="suite-action" type="submit">查詢可借量</button>
+              <p id="inventory-availability-status" role="status"></p>
+            </form>
+            <div class="inventory-table-wrap">
+              <table class="inventory-table">
+                <thead><tr><th scope="col">物品名稱</th><th scope="col">總庫存</th><th scope="col">所選時段可借量</th></tr></thead>
+                <tbody id="inventory-list"></tbody>
+              </table>
             </div>
           </div>
-          <div id="admin-all-list" class="record-list"></div>
+          <div class="inventory-grid">
+            <form id="inventory-create" class="form-stack">
+              <h3>新增物品</h3>
+              <label>物品名稱<input name="name" type="text" maxlength="100" required></label>
+              <label>總庫存<input name="total_quantity" type="number" min="0" max="100000" required></label>
+              <label>專用教室<select name="dedicated_room_id" data-inventory-rooms></select></label>
+              <label>異動原因<input name="reason" type="text" maxlength="500" required></label>
+              <button class="suite-action suite-action--primary" type="submit">新增物品</button>
+            </form>
+            <form id="inventory-adjust" class="form-stack">
+              <h3>調整庫存</h3>
+              <label>物品名稱<select name="item_id" data-inventory-items required></select></label>
+              <label>增減量<input name="delta" type="number" min="-100000" max="100000" required></label>
+              <label>異動原因<input name="reason" type="text" maxlength="500" required></label>
+              <button class="suite-action suite-action--primary" type="submit">儲存</button>
+            </form>
+          </div>
+          <form id="inventory-required" class="form-stack">
+            <h3>教室必借物品設定</h3>
+            <label>借用教室<select name="room_id" data-inventory-rooms required></select></label>
+            <ul id="inventory-room-items"></ul>
+            <label>物品名稱<select name="item_id" data-inventory-items required></select></label>
+            <label>數量<input name="quantity" type="number" min="1" max="100000" value="1" required></label>
+            <button class="suite-action suite-action--primary" type="submit">儲存必借設定</button>
+          </form>
+          <p id="inventory-status" role="status"></p>
+          <h3>庫存異動紀錄</h3>
+          <div class="inventory-table-wrap">
+            <table class="inventory-table">
+              <thead><tr><th scope="col">日期</th><th scope="col">操作者</th><th scope="col">調整前後</th><th scope="col">增減量</th><th scope="col">異動原因</th></tr></thead>
+              <tbody id="inventory-history"></tbody>
+            </table>
+          </div>
         </section>
       </div>
     </section>
   </main>
 
+  <script src="/static/suite-notifications.js"></script>
   <script src="/static/suite-auth.js"></script>
   <script src="/static/suite-translations.js"></script>
   <script src="/static/suite-i18n.js"></script>
+  <script src="/static/ncnu-periods.js"></script>
+  <script src="/static/inventory.js"></script>
+  <script src="/static/room-photo-preview.js"></script>
   <script src="/static/app.js"></script>
 </body>
 </html>

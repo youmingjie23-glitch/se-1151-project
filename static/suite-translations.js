@@ -11,6 +11,45 @@ const suiteTranslations = `
 課名|Course title
 日期|Date
 開始時間|Start time
+開始節次|Start period
+借還狀態|Checkout and return status
+必借物品庫存不足，暫時無法申請此教室。|A required item is out of stock. This room cannot be requested at the moment.
+申請審核狀態|Application review status
+全部審核狀態|All review statuses
+物品領用與歸還|Equipment checkout and return
+全部紀錄|All records
+應還時間|Return due
+實際歸還時間|Returned at
+逾期|Overdue
+學期|Semester
+星期|Weekday
+教室（必填）|Classroom (required)
+請選擇教室與節次。|Select a classroom and periods.
+修改整學期|Edit semester
+刪除整學期|Delete semester
+學期排課（教室已占用）|Semester class (room occupied)
+該教室此時段已由學期排課占用。|This classroom is occupied by a semester class.
+請從學期排課修改整組上課場次。|Edit all meetings through the semester schedule.
+我的課表|My timetable
+搜尋官方課程|Search official courses
+拖曳課程到週課表，或使用「加入課表」。|Drag courses to the timetable or select Add to timetable.
+個人週課表|Personal weekly timetable
+節次|Period
+加入課表|Add to timetable
+移除課程|Remove course
+沒有符合的課程。|No matching courses.
+未公布可辨識的上課時段|No recognized class periods announced
+衝堂|Time conflict
+已加入課表。|Added to timetable.
+已移除課程。|Course removed.
+無法儲存課表，請重試。|Could not save your timetable. Try again.
+無法載入我的課表。|Could not load your timetable.
+結束節次|End period
+請選擇節次|Select a period
+請選擇開始與結束節次。|Select the start and end periods.
+結束節次不能早於開始節次。|The end period cannot be before the start period.
+實際起訖時間|Actual time
+原時間（未對應節次）|Original time (outside the standard periods)
 結束時間|End time
 希望教室|Preferred room
 希望教室：|Preferred room: 
@@ -109,8 +148,26 @@ const suiteTranslations = `
 借用教室|Room
 借用日期|Reservation date
 借用事由（選填）|Purpose (optional)
+借用事由|Purpose
+站內通知|Notifications
+全部標為已讀|Mark all as read
+標為已讀|Mark as read
+載入更多|Load more
+新帳號待審核|New account pending review
+帳號已核准|Account approved
+新借用申請|New reservation request
+借用已核准|Reservation approved
+借用已退件|Reservation rejected
+管理員已調整排課|An administrator updated your schedule
+教室與物品領用提醒|Room and equipment pickup reminder
+教室與物品歸還提醒|Room and equipment return reminder
+前往處理|Review request
+查看紀錄|View record
+目前沒有通知。|No notifications.
+無法載入通知。|Could not load notifications.
+無法更新通知，請重試。|Could not update notifications. Please try again.
 例如：軟體工程專題小組討論|Example: software engineering project meeting
-借用物品（可多選）|Equipment (multiple items allowed)
+加借物品（可多選）|Optional equipment (multiple items allowed)
 + 新增物品|+ Add equipment
 送出預約申請|Submit reservation request
 檢視本人送出的所有預約申請、審核意見、物品與借還狀態。|View your requests, review notes, equipment and checkout status.
@@ -267,7 +324,48 @@ Pannellum 360° 元件載入中或無法連線至 CDN。|The panorama viewer is 
 360° 全景照片網址（或下方直接上傳）|360° panorama URL (or upload below)
 上傳 360° 全景圖檔（JPG / PNG / WEBP，上限 15 MB）|Upload a 360° panorama (JPG / PNG / WEBP, up to 15 MB)
 操作失敗|Operation failed
+教室內建設備|Built-in room equipment
+必借物品|Required equipment
+物品庫存|Equipment inventory
+物品名稱|Equipment name
+總庫存|Total stock
+所選時段可借量|Available in selected time slot
+查詢可借量|Check availability
+專用教室|Dedicated room
+異動原因|Reason for change
+調整庫存|Adjust stock
+增減量|Stock change
+教室必借物品設定|Required equipment by room
+儲存必借設定|Save required equipment
+庫存異動紀錄|Stock history
+操作者|Changed by
+調整前後|Before → after
+正在查詢時段可借量…|Checking time-slot availability…
+請選擇有效日期與時段，以查詢可借量。|Select a valid date and time range to check availability.
+可借量依目前已核准的借用計算，核准時會再次檢查。|Availability uses current approvals and is checked again during review.
+目前沒有可查詢的物品。|No equipment availability to show.
+無法查詢可借量，仍可輸入數量。|Could not check availability. You can still enter quantities.
+正在載入教室設備…|Loading room equipment…
+未登錄內建設備。|No built-in equipment is listed.
+暫停借用|Unavailable for borrowing
+沒有必借物品。|No required equipment.
+無法載入教室設備。|Could not load room equipment.
+無法載入必借物品。|Could not load required equipment.
+沒有庫存異動。|No stock changes.
+無法載入庫存異動。|Could not load stock history.
+不限教室|Any room
+選擇物品|Select equipment
+時段已變更，請重新查詢。|Time range changed. Check availability again.
+已儲存。|Saved.
 可借用物品庫存|Available equipment
+請填寫異動原因。|Enter a reason.
+找不到指定物品。|Equipment not found.
+增減量不可為零，且調整後庫存須介於 0 至 100000。|Adjustment must change stock and leave it between 0 and 100000.
+此物品專屬於另一間教室。|Equipment belongs to another room.
+物品已停用或必借數量超過庫存。|Required quantity exceeds active stock.
+請選擇有效的本地時段。|Enter a valid local time range.
+必借物品由系統自動帶入。|Required equipment is assigned automatically.
+教室專用物品無法另行加借。|Room-specific equipment cannot be added separately.
 使用中|In use
 排課志願（未確定占用）｜與已核准借用重疊|Course preference (not a booking) · overlaps an approved reservation
 （未填寫）|(Not provided)
@@ -506,6 +604,7 @@ AACSB國際認證辦公室|AACSB Accreditation Office
 輸入課號或課名|Enter a course code or title
 自訂課名|Custom course title
 申請身分|Requested role
+核准|Approve
 選擇申請身分|Select a requested role
 學生|Student
 未填寫|Not specified
@@ -516,6 +615,27 @@ AACSB國際認證辦公室|AACSB Accreditation Office
 目前沒有待審帳號。|There are no pending accounts.
 無法完成帳號審核，請重試。|Could not complete the account review. Try again.
 無法載入待審帳號。|Could not load pending accounts.
+深色模式|Dark mode
+所有空間類型|All space types
+內建設備|Built-in equipment
+所有內建設備|All built-in equipment
+清除篩選|Clear filters
+符合條件的空間|Matching spaces
+全部空間|All spaces
+沒有符合條件的空間|No spaces match the filters
+沒有符合條件的空間。|No spaces match the filters.
+設備尚未登錄|Equipment not listed
+投影機|Projector
+白板|Whiteboard
+冷氣|Air conditioning
+教室照片預覽|Room photo preview
+照片張數|Photo count
+播放照片|Play photos
+暫停輪播|Pause slideshow
+此教室尚無照片|No photos for this room
+正在載入教室照片…|Loading room photos…
+無法載入教室照片|Could not load room photos
+無法載入這張照片|Could not load this photo
 語言|Language
 校方照片來源|University photo source
 360° 測試圖|360° test image
@@ -565,7 +685,7 @@ AACSB國際認證辦公室|AACSB Accreditation Office
 點選自動拉開上下層|Select to separate the surrounding floors
 快速搜尋與系統功能|Quick search and system controls
 編號／名稱即時搜尋|Search by room number or name
-淺色／深色模式|Light / dark mode
+頁首切換淺色／深色模式|Switch light or dark mode in the header
 上一個介紹|Previous guide page
 介紹分頁|Guide pages
 第 1 頁：平面圖瀏覽與切樓層|Page 1: Explore the map and switch floors
