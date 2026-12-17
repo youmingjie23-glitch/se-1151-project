@@ -420,6 +420,24 @@
       badges.appendChild(createBadge("已領用", "badge-info"));
     }
 
+    const lifecycle = returnCategory(rec);
+    if (lifecycle === "out" || lifecycle === "returned") {
+      const due = new Date(`${rec.reservation_date}T${rec.end_time}+08:00`);
+      const line = document.createElement("strong");
+      line.className = "record-return-time";
+      suiteI18n.localized(line, lang => {
+        const returned = lifecycle === "returned";
+        const timestamp = returned ? new Date(rec.returned_at) : due;
+        const formatted = new Intl.DateTimeFormat(lang, {
+          dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Taipei",
+        }).format(timestamp);
+        return suiteI18n.text(returned ? "實際歸還時間" : "應還時間") + " · " + formatted;
+      });
+      summary.append(line);
+      if (lifecycle === "out" && due.getTime() < Date.now()) {
+        badges.appendChild(createBadge("逾期", "badge-rejected"));
+      }
+    }
     top.append(summary, badges);
     card.appendChild(top);
 
@@ -433,14 +451,14 @@
     });
     const purposeText = note(document.createElement("p"), "purpose", "未填寫");
     purpose.append(purposeLabel, purposeText);
-    card.appendChild(purpose);
+
 
     const itemsBox = document.createElement("div");
     itemsBox.className = "record-items";
     suiteI18n.localized(itemsBox, language => rec.items?.length
       ? suiteI18n.text("借用物品：") + rec.items.map(it => `${suiteI18n.name("item", {id: it.item_id, name: it.item_name, name_en: it.item_name_en, name_zh_hant: it.item_name_zh_hant}, language)} × ${it.quantity}`).join(language === "en" ? ", " : "、")
       : suiteI18n.text("借用物品：無（僅借用空間）"));
-    card.appendChild(itemsBox);
+    card.append(itemsBox, purpose);
 
     const meta = document.createElement("dl");
     meta.className = "record-meta";
@@ -536,11 +554,81 @@
     records.forEach((rec) => container.appendChild(buildRecordCard(rec, mode)));
   }
 
+  function returnCategory(record) {
+    if (record.status !== "approved" || !record.items?.length) return null;
+    if (record.returned_at) return "returned";
+    return record.checked_out_at ? "out" : "waiting";
+  }
+
+  function createRecordFilters(container, emptyText) {
+    const toolbar = document.createElement("div");
+    toolbar.className = "record-quick-filters";
+    toolbar.setAttribute("role", "group");
+    toolbar.setAttribute("aria-label", "借還狀態");
+    container.before(toolbar);
+    let selected = "all";
+    let rows = [];
+    let version = 0;
+    let signature = "";
+    const choices = [
+      ["all", "全部"],
+      ["out", "尚未歸還"],
+      ["returned", "已歸還"],
+      ["waiting", "尚未領用"],
+    ];
+    const buttons = choices.map(([key, label]) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "suite-action";
+      button.dataset.returnFilter = key;
+      const caption = document.createElement("span");
+      caption.textContent = label;
+      const count = document.createElement("span");
+      count.className = "record-filter-count";
+      button.append(caption, " ", count);
+      button.onclick = () => {
+        selected = key;
+        draw();
+      };
+      toolbar.append(button);
+      return {key, button, count};
+    });
+
+    function draw() {
+      const groups = {all: rows, out: [], returned: [], waiting: []};
+      for (const row of rows) {
+        const key = returnCategory(row);
+        if (key) groups[key].push(row);
+      }
+      for (const {key, button, count} of buttons) {
+        count.textContent = String(groups[key].length);
+        button.setAttribute("aria-pressed", String(selected === key));
+      }
+      renderRecordList(container, groups[selected], emptyText);
+    }
+
+    draw();
+    return async path => {
+      const request = ++version;
+      const updated = await api(path);
+      if (request !== version || !state.user) return;
+      const overdue = updated.filter(row => returnCategory(row) === "out" &&
+        new Date(`${row.reservation_date}T${row.end_time}+08:00`).getTime() < Date.now()).map(row => row.id);
+      const nextSignature = JSON.stringify([updated, overdue]);
+      if (signature === nextSignature) return;
+      signature = nextSignature;
+      rows = updated;
+      draw();
+    };
+  }
+
+  const loadPersonalRecords = createRecordFilters(el.myReservationsList, "目前沒有符合條件的個人借用紀錄。");
+  const loadAllRecords = createRecordFilters(el.adminAllList, "查無任何借用紀錄。");
+
   async function loadMyReservations() {
     const status = el.myStatusFilter.value;
     const query = status ? `?status=${encodeURIComponent(status)}` : "";
-    const rows = await api(`/reservations/my${query}`);
-    renderRecordList(el.myReservationsList, rows, "目前沒有符合條件的個人借用紀錄。", "user");
+    await loadPersonalRecords(`/reservations/my${query}`);
   }
 
   async function loadAdminPending() {
@@ -567,8 +655,7 @@
       params.set("room_id", el.adminAllRoomFilter.value);
     }
     const qs = params.toString() ? `?${params.toString()}` : "";
-    const rows = await api(`/reservations/admin/all${qs}`);
-    renderRecordList(el.adminAllList, rows, "查無任何借用紀錄。", "user");
+    await loadAllRecords(`/reservations/admin/all${qs}`);
   }
 
   async function handleReview(reservationId, status, reviewComment) {
@@ -740,6 +827,22 @@
   el.refreshReturnBtn.addEventListener("click", () =>
     loadAdminReturn().catch((err) => showToast(err.message, "error"))
   );
+  for (const filter of [el.adminAllStatusFilter, el.adminAllRoomFilter]) {
+    filter.addEventListener("change", () => loadAdminAll().catch(err => showToast(err.message, "error")));
+  }
+  function refreshVisibleHistory() {
+    if (document.hidden || !state.user) return;
+    if (!document.getElementById("panel-my").classList.contains("hidden")) {
+      loadMyReservations().catch(() => {});
+    } else if (state.user.role === "admin" &&
+               !document.getElementById("panel-admin").classList.contains("hidden") &&
+               !document.getElementById("admin-all").classList.contains("hidden")) {
+      loadAdminAll().catch(() => {});
+    }
+  }
+  window.addEventListener("focus", refreshVisibleHistory);
+  setInterval(refreshVisibleHistory, 15000);
+
   el.refreshAllBtn.addEventListener("click", () =>
     loadAdminAll().catch((err) => showToast(err.message, "error"))
   );

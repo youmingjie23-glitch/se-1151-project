@@ -12,6 +12,10 @@ const suiteTranslations = `
 日期|Date
 開始時間|Start time
 開始節次|Start period
+借還狀態|Checkout and return status
+應還時間|Return due
+實際歸還時間|Returned at
+逾期|Overdue
 學期|Semester
 星期|Weekday
 教室（必填）|Classroom (required)

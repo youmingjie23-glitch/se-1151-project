@@ -551,3 +551,19 @@ textarea:focus {
   margin-top: .5rem;
 }
 .room-photo-controls output { margin-inline-start: auto; font-variant-numeric: tabular-nums; }
+.record-quick-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  margin-bottom: 1rem;
+}
+
+.se-suite .record-quick-filters [aria-pressed="true"] {
+  background: var(--suite-soft);
+  border-color: var(--suite-focus);
+  color: var(--suite-ink);
+  font-weight: 700;
+}
+
+.record-filter-count { font-variant-numeric: tabular-nums; }
+.record-return-time { display: block; margin-top: .25rem; }
